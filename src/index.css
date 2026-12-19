@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-light-primary: #0037B0;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-primary-container: #1D4ED8;
+  --color-light-on-primary-container: #FFFFFF;
+  --color-light-secondary: #006C4A;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-secondary-container: #82F5C1;
+  --color-light-on-secondary-container: #003825;
+  --color-light-tertiary: #7F2500;
+  --color-light-on-tertiary: #FFFFFF;
+  --color-light-tertiary-container: #FEF3C7;
+  --color-light-on-tertiary-container: #78350F;
+  --color-light-error: #BA1A1A;
+  --color-light-on-error: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #93000A;
+  --color-light-background: #F8F9FF;
+  --color-light-on-background: #0B1C30;
+  --color-light-surface: #F8F9FF;
+  --color-light-surface-dim: #CBDBF5;
+  --color-light-surface-bright: #FFFFFF;
+  --color-light-surface-container-lowest: #FFFFFF;
+  --color-light-surface-container-low: #EFF4FF;
+  --color-light-surface-container: #E5EEFF;
+  --color-light-surface-container-high: #DCE9FF;
+  --color-light-surface-container-highest: #D3E4FE;
+  --color-light-on-surface: #0B1C30;
+  --color-light-surface-variant: #E0E1F4;
+  --color-light-on-surface-variant: #434655;
+  --color-light-outline: #747686;
+  --color-light-outline-variant: #C4C5D7;
+  --color-light-inverse-surface: #213145;
+  --color-light-inverse-on-surface: #EAF1FF;
+  --color-light-inverse-primary: #B7C4FF;
+
+  --color-dark-primary: #B7C4FF;
+  --color-dark-on-primary: #002682;
+  --color-dark-primary-container: #1D4ED8;
+  --color-dark-on-primary-container: #FFFFFF;
+  --color-dark-secondary: #68DBA9;
+  --color-dark-on-secondary: #003825;
+  --color-dark-secondary-container: #005137;
+  --color-dark-on-secondary-container: #BEFFDC;
+  --color-dark-tertiary: #FFB59C;
+  --color-dark-on-tertiary: #5C1900;
+  --color-dark-tertiary-container: #5C1900;
+  --color-dark-on-tertiary-container: #FFDBCF;
+  --color-dark-error: #FFB4AB;
+  --color-dark-on-error: #690005;
+  --color-dark-error-container: #93000A;
+  --color-dark-on-error-container: #FFDAD6;
+  --color-dark-background: #031427;
+  --color-dark-on-background: #D3E4FE;
+  --color-dark-surface: #031427;
+  --color-dark-surface-dim: #031427;
+  --color-dark-surface-bright: #2A3A4F;
+  --color-dark-surface-container-lowest: #000F21;
+  --color-dark-surface-container-low: #0B1C30;
+  --color-dark-surface-container: #102034;
+  --color-dark-surface-container-high: #1B2B3F;
+  --color-dark-surface-container-highest: #26364A;
+  --color-dark-on-surface: #D3E4FE;
+  --color-dark-surface-variant: #434655;
+  --color-dark-on-surface-variant: #C4C5D7;
+  --color-dark-outline: #8E90A0;
+  --color-dark-outline-variant: #434655;
+  --color-dark-inverse-surface: #D3E4FE;
+  --color-dark-inverse-on-surface: #213145;
+  --color-dark-inverse-primary: #2151DA;
+
+  --font-display: "Space Grotesk", "Noto Sans Kannada", sans-serif;
+  --font-headline: "Space Grotesk", "Noto Sans Kannada", sans-serif;
+  --font-title: "Space Grotesk", "Noto Sans Kannada", sans-serif;
+  --font-body: "Geist", "Noto Sans Kannada", sans-serif;
+  --font-label: "Geist", "Noto Sans Kannada", sans-serif;
+  --font-mono: "Space Mono", monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-body);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background-color: var(--color-light-surface);
+    color: var(--color-light-on-surface);
+    overflow-x: hidden;
+  }
+
+  .dark body,
+  html.dark body {
+    background-color: var(--color-dark-surface);
+    color: var(--color-dark-on-surface);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    transform: scale(0.96) translateY(8px);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+.animate-modal-in {
+  animation: modalPopIn 180ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-modal-in {
+    animation: none;
+  }
+}

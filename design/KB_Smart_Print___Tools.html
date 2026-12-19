@@ -1,0 +1,579 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KB Smart Print — Tools</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="f6d4a9d3b988862f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006C4A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#82F5C1',
+        'light-on-secondary-container': '#003825',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FEF3C7',
+        'light-on-tertiary-container': '#78350F',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#0B1C30',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#CBDBF5',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#EFF4FF',
+        'light-surface-container': '#E5EEFF',
+        'light-surface-container-high': '#DCE9FF',
+        'light-surface-container-highest': '#D3E4FE',
+        'light-on-surface': '#0B1C30',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#213145',
+        'light-inverse-on-surface': '#EAF1FF',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#68DBA9',
+        'dark-on-secondary': '#003825',
+        'dark-secondary-container': '#005137',
+        'dark-on-secondary-container': '#BEFFDC',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#5C1900',
+        'dark-on-tertiary-container': '#FFDBCF',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#031427',
+        'dark-on-background': '#D3E4FE',
+        'dark-surface': '#031427',
+        'dark-surface-dim': '#031427',
+        'dark-surface-bright': '#2A3A4F',
+        'dark-surface-container-lowest': '#000F21',
+        'dark-surface-container-low': '#0B1C30',
+        'dark-surface-container': '#102034',
+        'dark-surface-container-high': '#1B2B3F',
+        'dark-surface-container-highest': '#26364A',
+        'dark-on-surface': '#D3E4FE',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#D3E4FE',
+        'dark-inverse-on-surface': '#213145',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Space Grotesk"', 'sans-serif'],
+        'body': ['"Geist"', 'sans-serif'],
+        'label': ['"Geist"', 'sans-serif'],
+        'mono': ['"Space Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block; width: 1em; height: 1em; line-height: 1 !important;
+      box-sizing: content-box; overflow: hidden; white-space: nowrap;
+      direction: ltr; vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface dark:bg-dark-surface dark:text-dark-on-surface antialiased">
+  <div id="app-shell" class="min-h-screen w-full max-w-md mx-auto bg-light-surface dark:bg-dark-surface flex flex-col">
+
+    <!-- Top App Header (Identical Shell to Home) -->
+    <header class="sticky top-0 z-30 bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <div class="w-9 h-9 rounded-md bg-light-primary dark:bg-dark-primary flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined text-title-md text-light-on-primary dark:text-dark-on-primary" aria-hidden="true">print</span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <span class="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="title-md">KB Smart Print</span>
+          <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant truncate" data-design-text-token="body-sm" data-i18n="branch">KB-MAIN · Main Branch</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-sm shrink-0">
+        <button id="lang-toggle" type="button" class="inline-flex items-center justify-center min-h-9 px-gutter-md rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant font-label text-label-sm transition-colors duration-state-change ease-state-change" aria-label="Switch language between English and Kannada">
+          <span data-design-text-token="label-sm" id="lang-label">EN / ಕನ್ನಡ</span>
+        </button>
+
+        <!-- COMPONENT: button-icon -->
+        <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Open Branch QR" class="inline-flex items-center justify-center w-11 h-11 rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline-variant dark:border-dark-outline-variant transition-colors duration-state-change ease-state-change hover:bg-light-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-primary">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">qr_code_2</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Content -->
+    <main class="flex-1 px-gutter-lg py-gutter-lg pb-24 flex flex-col gap-gutter-xl">
+
+      <!-- Page Intro & Search -->
+      <section aria-label="Tools header" class="flex flex-col gap-gutter-md">
+        <div class="flex items-start justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h1 class="font-display text-display-lg-mobile text-light-on-surface dark:text-dark-on-surface text-balance" data-design-text-token="display-lg-mobile" data-i18n="page_title">
+              Tools &amp; Office Suite
+            </h1>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant text-pretty" data-design-text-token="body-sm" data-i18n="page_subtitle">
+              Works directly inside KB Smart Print. Never auto-added to your print cart.
+            </p>
+          </div>
+          <!-- COMPONENT: badge-status -->
+          <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container font-label text-label-sm shrink-0">
+            <span data-design-text-token="label-sm" data-i18n="free_badge">100% Free</span>
+          </span>
+        </div>
+
+        <!-- Search Input -->
+        <div class="relative">
+          <span class="material-symbols-outlined text-title-md text-light-on-surface-variant dark:text-dark-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+          <input id="tool-search" type="search" placeholder="Search PDF, OCR, Kannada Voice, Word..." aria-label="Search tools" class="w-full min-h-11 pl-10 pr-gutter-lg rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant text-light-on-surface dark:text-dark-on-surface font-body text-body-md placeholder:text-light-on-surface-variant focus:border-light-primary focus:ring-1 focus:ring-light-primary">
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div class="flex flex-wrap gap-gutter-sm" role="tablist" aria-label="Filter tool categories">
+          <button type="button" data-filter="all" aria-selected="true" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">
+            <span data-design-text-token="label-sm">All</span>
+          </button>
+          <button type="button" data-filter="office" aria-selected="false" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm">
+            <span data-design-text-token="label-sm">Office Suite</span>
+          </button>
+          <button type="button" data-filter="pdf" aria-selected="false" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm">
+            <span data-design-text-token="label-sm">PDF</span>
+          </button>
+          <button type="button" data-filter="image" aria-selected="false" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm">
+            <span data-design-text-token="label-sm">Image</span>
+          </button>
+          <button type="button" data-filter="convert" aria-selected="false" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm">
+            <span data-design-text-token="label-sm">Convert</span>
+          </button>
+          <button type="button" data-filter="scanner" aria-selected="false" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm">
+            <span data-design-text-token="label-sm">Scanner</span>
+          </button>
+          <button type="button" data-filter="ai" aria-selected="false" class="filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm">
+            <span data-design-text-token="label-sm">AI Tools</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 1. Office Suite (Built-in Reader & Complete Editor) -->
+      <section data-category="office" aria-label="Office Suite" class="tool-section flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Office Suite</h2>
+          <span class="font-label text-label-sm text-light-primary dark:text-dark-primary" data-design-text-token="label-sm">Built-in Editors</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-gutter-sm">
+          <a href="#word-editor" data-tool-name="Word Reader complete Editor DOCX" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-10 h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">description</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Word Reader &amp; complete Editor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">DOC / DOCX · Format, tables, export PDF &amp; print</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#excel-editor" data-tool-name="Excel Reader complete Editor XLSX" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-10 h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md text-light-secondary dark:text-dark-secondary" aria-hidden="true">table_view</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Excel Reader &amp; complete Editor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">XLS / XLSX · Cells, formulas, multi-sheet &amp; print</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#ppt-editor" data-tool-name="Ppt PowerPoint Reader complete Editor PPTX" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-10 h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md text-light-tertiary dark:text-dark-tertiary" aria-hidden="true">slideshow</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Ppt Reader &amp; complete Editor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">PPT / PPTX · Edit slides, present &amp; export PDF</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#pdf-complete-editor" data-tool-name="Pdf Reader complete Editor" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <div class="w-10 h-10 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-high flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-title-md text-light-error dark:text-dark-error" aria-hidden="true">picture_as_pdf</span>
+              </div>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Pdf Reader &amp; complete Editor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Zoom, search, annotate, merge, split &amp; print</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 2. PDF Tools -->
+      <section data-category="pdf" aria-label="PDF Tools" class="tool-section flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">PDF Tools</h2>
+        <div class="grid grid-cols-1 gap-gutter-sm">
+          <a href="#pdf-inverter" data-tool-name="PDF Inverter dark notes" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-error dark:text-dark-error shrink-0" aria-hidden="true">invert_colors</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">PDF Inverter</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Convert dark-background slides for ink-saving print</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#pdf-compressor" data-tool-name="PDF Compressor reduce size" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-error dark:text-dark-error shrink-0" aria-hidden="true">compress</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">PDF Compressor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Shrink PDF file size while keeping text sharp</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#pdf-editor" data-tool-name="PDF Editor merge split rotate" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-error dark:text-dark-error shrink-0" aria-hidden="true">edit_document</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">PDF Editor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Annotate, rotate, reorder, merge &amp; split pages</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 3. Image Tools -->
+      <section data-category="image" aria-label="Image Tools" class="tool-section flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Image Tools</h2>
+        <div class="grid grid-cols-1 gap-gutter-sm">
+          <a href="#image-compressor" data-tool-name="Image Compressor photo" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">photo_size_select_large</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Image Compressor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Reduce JPG, PNG &amp; WebP size for fast upload</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#perspective-crop" data-tool-name="Perspective Crop passport document" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">crop</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Perspective Crop</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Straighten skewed document photos &amp; IDs</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#image-text-enhancer" data-tool-name="Image Text Enhancer clarity" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">auto_fix_high</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Image &amp; Text Enhancer</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Sharpen faded ink, remove shadows &amp; boost contrast</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#image-to-pdf" data-tool-name="Image to PDF convertor JPG PNG" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">collections</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Image to PDF convertor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Combine photos into one A4 PDF sheet</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#pdf-to-image" data-tool-name="PDF to Image convertor JPG PNG" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">image</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">PDF to Image convertor</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Export PDF pages as high-res JPG or PNG</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 4. Document Conversion -->
+      <section data-category="convert" aria-label="Document Conversion" class="tool-section flex flex-col gap-gutter-md">
+        <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Document Conversion</h2>
+        <div class="grid grid-cols-2 gap-gutter-md items-stretch">
+          <a href="#word-to-pdf" data-tool-name="Word to PDF convert DOCX" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item h-full rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm hover:bg-light-surface-container-low">
+            <header class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">sync_alt</span>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Word to PDF</h3>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">DOCX to print-ready PDF</p>
+          </a>
+
+          <a href="#pdf-to-word" data-tool-name="PDF to Word convert DOCX" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item h-full rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex flex-col gap-gutter-sm hover:bg-light-surface-container-low">
+            <header class="flex items-center gap-gutter-sm">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary" aria-hidden="true">article</span>
+              <h3 class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">PDF to Word</h3>
+            </header>
+            <p class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Editable DOCX output</p>
+          </a>
+        </div>
+      </section>
+
+      <!-- 5. Scanner -->
+      <section data-category="scanner" aria-label="Scanner" class="tool-section flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">Scanner</h2>
+          <span class="font-label text-label-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="label-sm">Camera Native</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-gutter-sm">
+          <a href="#live-scanner" data-tool-name="Live Document Scanner camera" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-secondary dark:text-dark-secondary shrink-0" aria-hidden="true">document_scanner</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Live Document Scanner</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Auto-edge detection with phone camera</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#ocr" data-tool-name="Image Text Copy OCR extract" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-secondary dark:text-dark-secondary shrink-0" aria-hidden="true">text_snippet</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Image Text Copy &amp; OCR</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Extract English &amp; Kannada text from photos</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 6. AI Tools -->
+      <section data-category="ai" aria-label="AI Tools" class="tool-section flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <h2 class="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-md">AI Tools</h2>
+          <span class="font-label text-label-sm text-light-secondary dark:text-dark-secondary" data-design-text-token="label-sm">Mic &amp; Chat</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-gutter-sm">
+          <a href="#kannada-voice" data-tool-name="Kannada Voice Typing mic speech" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">mic</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Kannada Voice Typing</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Speak in ಕನ್ನಡ to type &amp; export to Word or PDF</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#ai-tech" data-tool-name="AI Technical Assistant help" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-primary dark:text-dark-primary shrink-0" aria-hidden="true">smart_toy</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">AI Technical Assistant</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Formatting, layout &amp; print setup guidance</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+
+          <a href="#ai-support" data-tool-name="AI Customer Support orders" data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="tool-item rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-gutter-lg flex items-center justify-between gap-gutter-md hover:bg-light-surface-container-low">
+            <div class="flex items-center gap-gutter-md min-w-0">
+              <span class="material-symbols-outlined text-title-md text-light-secondary dark:text-dark-secondary shrink-0" aria-hidden="true">support_agent</span>
+              <div class="flex flex-col min-w-0">
+                <span class="font-title text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">AI Customer Support</span>
+                <span class="font-body text-body-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-sm">Instant help with UPI, pricing &amp; branch pickup</span>
+              </div>
+            </div>
+            <span class="material-symbols-outlined text-title-md text-light-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar (5 Tabs: Home, Print, Orders, Tools [Active], Profile) -->
+    <nav aria-label="Main navigation" class="fixed bottom-0 left-0 right-0 z-30 max-w-md mx-auto bg-light-surface-container-lowest dark:bg-dark-surface-container-low border-t border-light-outline-variant dark:border-dark-outline-variant">
+      <div class="grid grid-cols-5 h-16">
+        <a href="#home" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm" data-i18n="nav_home">Home</span>
+        </a>
+        <a href="#print" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">print</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm" data-i18n="nav_print">Print</span>
+        </a>
+        <a href="#orders" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm" data-i18n="nav_orders">Orders</span>
+        </a>
+        <a href="#tools" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs text-light-primary dark:text-dark-primary">
+          <span class="material-symbols-outlined text-title-md" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">handyman</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm" data-i18n="nav_tools">Tools</span>
+        </a>
+        <a href="#profile" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant hover:text-light-on-surface">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm" data-i18n="nav_profile">Profile</span>
+        </a>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var activeFilter = 'all';
+      var chips = document.querySelectorAll('.filter-chip');
+      var sections = document.querySelectorAll('.tool-section');
+      var searchInput = document.getElementById('tool-search');
+
+      function applyFilters() {
+        var q = (searchInput && searchInput.value ? searchInput.value : '').trim().toLowerCase();
+        for (var i = 0; i < sections.length; i++) {
+          var sec = sections[i];
+          var cat = sec.getAttribute('data-category');
+          var catMatch = activeFilter === 'all' || cat === activeFilter;
+          if (!catMatch) {
+            sec.setAttribute('hidden', '');
+            continue;
+          }
+          var items = sec.querySelectorAll('.tool-item');
+          var visibleCount = 0;
+          for (var j = 0; j < items.length; j++) {
+            var text = (items[j].textContent + ' ' + (items[j].getAttribute('data-tool-name') || '')).toLowerCase();
+            if (!q || text.indexOf(q) !== -1) {
+              items[j].removeAttribute('hidden');
+              visibleCount++;
+            } else {
+              items[j].setAttribute('hidden', '');
+            }
+          }
+          if (visibleCount > 0) {
+            sec.removeAttribute('hidden');
+          } else {
+            sec.setAttribute('hidden', '');
+          }
+        }
+      }
+
+      for (var i = 0; i < chips.length; i++) {
+        chips[i].addEventListener('click', function () {
+          activeFilter = this.getAttribute('data-filter');
+          for (var j = 0; j < chips.length; j++) {
+            var isSel = chips[j] === this;
+            chips[j].setAttribute('aria-selected', isSel ? 'true' : 'false');
+            if (isSel) {
+              chips[j].className = 'filter-chip min-h-9 px-gutter-md rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+            } else {
+              chips[j].className = 'filter-chip min-h-9 px-gutter-md rounded-full bg-light-surface-container-lowest text-light-on-surface-variant border border-light-outline-variant font-label text-label-sm';
+            }
+          }
+          applyFilters();
+        });
+      }
+
+      if (searchInput) {
+        searchInput.addEventListener('input', applyFilters);
+      }
+    })();
+  </script>
+
+
+</body></html>

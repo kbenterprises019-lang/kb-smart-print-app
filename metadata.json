@@ -1,0 +1,6 @@
+{
+  "name": "KB Smart Print",
+  "description": "Smart document printing, 24/7 cloud queue, built-in PDF & Office editors, Kannada Unicode support, document scanner, and AI assistants.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
