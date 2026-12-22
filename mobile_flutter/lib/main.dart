@@ -63,16 +63,16 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     try{
       final data=await api.post(register?'/register':'/login',{'login':login.text.trim(),'password':password.text});
       final id='${data['user']['id']}';
-      await store.clearRecent(id);await auth.save(data['token'] as String);
+      await auth.save(data['token'] as String);
       if(!mounted)return;setState((){owner=id;generation++;password.clear();tab=0;});
       await refresh();await incoming();await poll();
     }catch(e){setState(()=>error='$e');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> logout()async{
-    final previous=auth.token,id=owner;
+    final previous=auth.token;
     setState((){owner=null;generation++;current=null;recents=[];cloud=[];statuses.clear();error=null;busy=false;});
-    try{await auth.clear();if(id!=null)await store.clearRecent(id);}
+    try{await auth.clear();}
     catch(e){notice('Local logout cleanup failed: $e');}
     if(previous!=null){try{await api.post('/logout',{},token:previous);}catch(_){}}
   }
