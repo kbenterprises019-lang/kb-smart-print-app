@@ -1,0 +1,49 @@
+name: Register KB Smart Print in Shorebird (one-time)
+on:
+  push:
+    branches: [shorebird-registration-once]
+    paths: ['.github/workflows/shorebird-register-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: shorebird-register-once
+  cancel-in-progress: false
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+      - uses: shorebirdtech/setup-shorebird@v1
+      - name: Prepare Flutter Android project (no APK build)
+        run: |
+          flutter create --platforms=android --org com.kbenterprises --project-name smartprint /tmp/kb-scaffold
+          cp -a mobile_flutter/android/. /tmp/kb-scaffold/android/
+          cp -a /tmp/kb-scaffold/android/. mobile_flutter/android/
+          cd mobile_flutter
+          python release/configure_gradle.py
+          flutter pub get
+      - name: Register app once
+        working-directory: mobile_flutter
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          test -n "$SHOREBIRD_TOKEN"
+          shorebird init --org-id 66726 --display-name "KB Smart Print"
+          python - <<'PY'
+          import pathlib, re
+          text = pathlib.Path("shorebird.yaml").read_text()
+          match = re.search(r"(?m)^app_id:\s*['\"]?([0-9a-f-]{36})", text)
+          if not match:
+              raise SystemExit("Could not identify registered app UUID")
+          print("SHOREBIRD_APP_ID=" + match.group(1))
+          PY
