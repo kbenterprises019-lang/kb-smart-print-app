@@ -1,0 +1,164 @@
+import 'dart:async';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:uuid/uuid.dart';
+import 'models/document.dart';
+import 'services/auth_storage.dart';
+import 'services/api.dart';
+import 'services/recent_prints_store.dart';
+import 'screens/reader.dart';
+import 'screens/print_settings.dart';
+
+void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const KBApp());}
+class KBApp extends StatelessWidget {
+  const KBApp({super.key});
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:'KB Smart Print',theme:ThemeData(useMaterial3:true,colorSchemeSeed:const Color(0xff174ea6)),home:const CustomerHome());
+}
+class CustomerHome extends StatefulWidget{
+  const CustomerHome({super.key});
+  @override State<CustomerHome> createState()=>_CustomerHomeState();
+}
+class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver {
+  final auth=AuthStorage(),store=RecentPrintsStore();
+  late final api=Api(auth);
+  final channel=const MethodChannel('kb.smartprint/intents');
+  final login=TextEditingController(),password=TextEditingController();
+  String? owner,error;
+  bool loading=true,busy=false,polling=false,register=false;
+  int tab=0,generation=0;
+  Document? current;
+  Timer? timer;
+  List<Map<String,Object?>> recents=[];
+  List<dynamic> cloud=[],branches=[];
+  final Map<String,Map<String,dynamic>> statuses={};
+  @override void initState(){
+    super.initState();WidgetsBinding.instance.addObserver(this);
+    channel.setMethodCallHandler((c)async{if(c.method=='incoming')await incoming();else if(c.method=='incomingError')notice(c.arguments??'Cannot open file');});
+    timer=Timer.periodic(const Duration(seconds:5),(_)=>poll());
+    restore();
+  }
+  @override void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);channel.setMethodCallHandler(null);login.dispose();password.dispose();super.dispose();}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.resumed){incoming();poll();}}
+  void notice(Object e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
+  Future<void> restore()async{
+    try{if(await auth.restore()!=null){final s=await api.get('/session');owner='${s['user']['id']}';await refresh();}}
+    catch(e){if(e is ApiError&&e.status==401)await auth.clear();else error='Cannot reconnect. Sign in again when online.';}
+    finally{if(mounted)setState(()=>loading=false);await incoming();await poll();}
+  }
+  Future<void> signIn()async{
+    if(busy)return;
+    setState((){busy=true;error=null;});
+    try{
+      final data=await api.post(register?'/register':'/login',{'login':login.text.trim(),'password':password.text});
+      final id='${data['user']['id']}';
+      await store.clearRecent(id);await auth.save(data['token'] as String);
+      if(!mounted)return;setState((){owner=id;generation++;password.clear();tab=0;});
+      await refresh();await incoming();await poll();
+    }catch(e){setState(()=>error='$e');}
+    finally{if(mounted)setState(()=>busy=false);}
+  }
+  Future<void> logout()async{
+    final previous=auth.token,id=owner;
+    setState((){owner=null;generation++;current=null;recents=[];cloud=[];statuses.clear();error=null;busy=false;});
+    try{await auth.clear();if(id!=null)await store.clearRecent(id);}
+    catch(e){notice('Local logout cleanup failed: $e');}
+    if(previous!=null){try{await api.post('/logout',{},token:previous);}catch(_){}}
+  }
+  Future<void> refresh()async{
+    final id=owner,g=generation;if(id==null)return;
+    final rows=await store.recent(id);
+    if(mounted&&g==generation)setState(()=>recents=rows);
+    try{final b=await api.get('/bootstrap');final c=await api.get('/cloud');
+      if(mounted&&g==generation)setState((){branches=b['branches'] as List;cloud=c['documents'] as List;});
+    }catch(e){notice(e);}
+  }
+  Future<void> incoming()async{
+    if(owner==null)return;
+    try{final data=await channel.invokeMapMethod<String,dynamic>('takePending');if(data!=null)await openSource(data['path'] as String,data['name'] as String);}
+    catch(e){notice(e);}
+  }
+  Future<void> openSource(String path,String name)async{
+    final g=generation;final d=await Document.copy(path,name);
+    if(mounted&&g==generation&&owner!=null)setState((){current=d;tab=0;});
+  }
+  Future<void> pick()async{
+    try{final r=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['pdf','jpg','jpeg','png','webp']);if(r!=null&&r.files.single.path!=null)await openSource(r.files.single.path!,r.files.single.name);}
+    catch(e){notice(e);}
+  }
+  Future<void> save(Document d,{Map? row})async{
+    final id=owner,g=generation;if(id==null||busy)return;
+    if(d.cloudId!=null){notice('Already saved to Cloud Drive.');return;}
+    setState(()=>busy=true);
+    try{final data=await api.upload('/cloud',d);if(g!=generation)return;
+      if(row!=null)await store.markCloud(id,row,'${data['id']}');
+      if(current?.path==d.path)setState(()=>current=Document(d.path,d.name,d.mime,cloudId:'${data['id']}'));
+      notice('Saved to Cloud Drive.');await refresh();
+    }catch(e){notice(e);}finally{if(mounted&&g==generation)setState(()=>busy=false);}
+  }
+  Future<void> createPrint(Document doc,int pages)async{
+    final id=owner,g=generation;if(id==null||busy)return;
+    if(branches.isEmpty)await refresh();
+    if(!mounted||g!=generation)return;
+    final settings=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,builder:(_)=>PrintSettings(pages:pages,branches:branches));
+    if(settings==null||g!=generation||busy)return;
+    setState(()=>busy=true);
+    final request=const Uuid().v4();
+    try{
+      await store.addPending(id,request,doc);
+      final data=await api.upload('/orders',doc,requestId:request,metadata:{'branchId':settings['branchId'],'items':[{'clientId':request,'totalPages':pages,'settings':settings['settings']}]});
+      final order=Map<String,dynamic>.from(data['order'] as Map);
+      await store.attachOrder(id,request,'${order['id']}');
+      if(!mounted||g!=generation)return;
+      statuses[request]={...order,'upiUri':data['upiUri']};setState(()=>tab=3);
+    }catch(e){notice('$e — Check Orders before repeating.');}
+    finally{if(mounted&&g==generation)setState(()=>busy=false);await poll();}
+  }
+  Future<void> poll()async{
+    final id=owner,g=generation;if(id==null||polling)return;
+    polling=true;
+    try{for(final row in await store.pending(id)){
+      if(g!=generation)return;
+      final request=row['request_id'] as String;
+      try{
+        var orderId=row['order_id'] as String?;
+        final data=await api.get(orderId==null?'/submissions/$request':'/orders/$orderId');
+        final orders=data['orders'] as List?;
+        if(orders==null||orders.isEmpty)continue;
+        final order=Map<String,dynamic>.from(orders.first as Map);
+        orderId='${order['id']}';await store.attachOrder(id,request,orderId);
+        if(g!=generation)return;
+        statuses[request]={...order,'upiUri':data['upiUri']};
+        if(order['paymentStatus']=='VERIFIED'&&order['printStatus']=='COMPLETED'){
+          await store.complete(id,row,orderId);statuses.remove(request);
+        }
+      }catch(e){if(g==generation)statuses.putIfAbsent(request,()=>{'id':row['order_id']??request,'printStatus':'STATUS UNAVAILABLE — do not repeat payment'});}
+    }
+    final rows=await store.recent(id);
+    if(mounted&&g==generation)setState(()=>recents=rows);
+    }finally{polling=false;}
+  }
+  Future<void> pay(String uri)async{
+    try{await channel.invokeMethod('launchUPI',uri);}
+    catch(e){notice('No compatible UPI app available: $e');}
+  }
+  @override Widget build(BuildContext context){
+    if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
+    if(owner==null)return Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      const Icon(Icons.print_rounded,size:62),Text('KB Smart Print',style:Theme.of(context).textTheme.headlineMedium),
+      const SizedBox(height:28),TextField(controller:login,decoration:const InputDecoration(labelText:'Phone or email'),autocorrect:false),
+      TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password (10+ characters)')),
+      if(error!=null)Text(error!,style:const TextStyle(color:Colors.red)),const SizedBox(height:16),
+      FilledButton(onPressed:busy?null:signIn,child:Text(register?'Create account':'Login')),
+      TextButton(onPressed:()=>setState(()=>register=!register),child:Text(register?'Back to login':'Create a customer account')),
+      const Text('Phone/email is an account identifier, not verified ownership.'),
+    ])))));
+    final Widget body=switch(tab){
+      0=>current==null?Center(child:FilledButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('Open PDF or image'))):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
+      1=>recents.isEmpty?const Center(child:Text('No newly printed documents.')):ListView(children:recents.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),subtitle:const Text('Printed • verified'),onTap:()=>setState((){current=store.document(r);tab=0;}),trailing:Wrap(children:[IconButton(tooltip:'Save to Cloud Drive',onPressed:busy?null:()=>save(store.document(r),row:r),icon:const Icon(Icons.cloud_upload_outlined)),IconButton(tooltip:'Delete',onPressed:()async{if(current?.path==r['path'])setState(()=>current=null);await store.deleteRecent(owner!,r);await refresh();},icon:const Icon(Icons.delete_outline))])))).toList()),
+      2=>cloud.isEmpty?const Center(child:Text('No documents saved.')):ListView(children:cloud.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),onTap:()async{try{final g=generation;final doc=await api.cloudOpen(r as Map);if(mounted&&g==generation)setState((){current=doc;tab=0;});}catch(e){notice(e);}},subtitle:const Text('Open in Reader • Print'),trailing:IconButton(tooltip:'Remove from Cloud Drive',icon:const Icon(Icons.delete_outline),onPressed:()async{try{await api.remove('/cloud/${r['id']}');await refresh();}catch(e){notice(e);}})))).toList()),
+      _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.values.map((r)=>Card(child:ListTile(title:Text('${r['id']}'),subtitle:Text('₹${r['totalAmount']??'—'} · ${r['paymentStatus']??'Unknown'}\n${r['printStatus']??'Waiting'}'),trailing:r['paymentStatus']=='AWAITING_PAYMENT'&&r['upiUri'] is String?FilledButton(onPressed:()=>pay(r['upiUri'] as String),child:const Text('Pay UPI')):null))).toList()),
+    };
+    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Reader'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders')]));
+  }
+}
