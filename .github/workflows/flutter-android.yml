@@ -30,6 +30,8 @@ jobs:
           flutter create --platforms=android --org com.kbenterprises --project-name smartprint /tmp/kb-scaffold
           cp -a mobile_flutter/android/. /tmp/kb-scaffold/android/
           cp -a /tmp/kb-scaffold/android/. mobile_flutter/android/
+          cd mobile_flutter
+          python release/configure_gradle.py
       - name: Resolve and validate
         working-directory: mobile_flutter
         run: |

@@ -7,12 +7,13 @@ The website and Windows print agent remain separate.
 Requires Flutter 3.50 / Dart 3.14+, Android SDK, JDK 17. The GitHub Actions workflow
 generates the standard Android project wrapper and icon/theme resources with
 `flutter create`, then overlays the checked-in Android manifest, activity and
-Gradle release configuration. For local builds follow the same scaffold step.
+Gradle release configuration script. For local builds follow the same scaffold step.
 
 ```sh
 flutter create --platforms=android --org com.kbenterprises --project-name smartprint /tmp/kb-scaffold
 cp -a android/. /tmp/kb-scaffold/android/
 cp -a /tmp/kb-scaffold/android/. android/
+python release/configure_gradle.py
 flutter pub get
 flutter analyze
 flutter test
