@@ -12,6 +12,7 @@ import java.util.UUID
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
+    private val pickRequest = 4818
     private var channel: MethodChannel? = null
     private lateinit var updates: ApkUpdateBridge
     private var pending: Map<String,String>? = null
@@ -33,6 +34,18 @@ class MainActivity : FlutterActivity() {
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "takePending" -> { result.success(pending); pending = null }
+                "pickFile" -> {
+                    try {
+                        val picker=Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type="*/*"
+                            putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/pdf","image/jpeg","image/png","image/webp"))
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivityForResult(picker,pickRequest)
+                        result.success(null)
+                    } catch(e:Exception) { result.error("PICKER_UNAVAILABLE","Cannot open Android file picker.",null) }
+                }
                 "launchUPI" -> {
                     try {
                         val uri = Uri.parse(call.arguments as String)
@@ -49,6 +62,9 @@ class MainActivity : FlutterActivity() {
     @Deprecated("Used by Android package installer result")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == pickRequest && resultCode == android.app.Activity.RESULT_OK) {
+            data?.data?.let { uri -> accept(Intent(Intent.ACTION_VIEW).setDataAndType(uri,contentResolver.getType(uri))) }
+        }
         if (::updates.isInitialized) updates.onActivityResult(requestCode, resultCode)
     }
     @Suppress("DEPRECATION")

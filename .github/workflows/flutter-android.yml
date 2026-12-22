@@ -80,11 +80,18 @@ jobs:
           python release/configure_shorebird.py
           shorebird release android --artifact apk --flutter-version 3.50.3 --no-confirm
       - name: Verify release signature
+        env:
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         if: github.event_name == 'workflow_dispatch' && inputs.publish && env.SIGNED == 'true'
         working-directory: mobile_flutter
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose "$APK"
+          SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$SIGNER" verify --verbose "$APK"
+          EXPECTED="$(keytool -exportcert -keystore "$RUNNER_TEMP/kb-release.jks" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
+          ACTUAL="$("$SIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
           cp "$APK" KB-Smart-Print.apk
           python release/release_metadata.py
       - uses: actions/upload-artifact@v4

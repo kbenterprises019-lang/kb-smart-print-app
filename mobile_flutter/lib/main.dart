@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:uuid/uuid.dart';
 import 'models/document.dart';
 import 'services/auth_storage.dart';
@@ -95,7 +94,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     if(mounted&&g==generation&&owner!=null)setState((){current=d;tab=0;});
   }
   Future<void> pick()async{
-    try{final r=await FilePicker.pickFiles(type:FileType.custom,allowedExtensions:['pdf','jpg','jpeg','png','webp']);if(r.isNotEmpty&&r.single.path!=null)await openSource(r.single.path!,r.single.name);}
+    try{await channel.invokeMethod<void>('pickFile');}
     catch(e){notice(e);}
   }
   Future<void> save(Document d,{Map? row})async{

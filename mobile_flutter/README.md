@@ -60,7 +60,7 @@ plain Flutter build as an OTA-capable release.
 
 Use the Native Flutter Android workflow with publish=true for the initial
 Shorebird release. For later Dart-only changes use the KB Smart Print Dart OTA
-patch workflow targeting the existing release version (beta before stable).
+patch workflow targeting the existing release version and immutable native release tag (beta before stable). The workflow rejects dependency or Android source changes.
 Native changes require a new, increasing Flutter build number and another
 Shorebird release signed by the same key. Update the two Cloudflare Pages
 variables together from the exact release's android-update-metadata.json:
