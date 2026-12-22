@@ -121,7 +121,7 @@ export function AppShell({
               }`}
             >
               <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{branch.pcOnline ? t.pcOnline : t.pcOffline}</span>
+              <span>Check live printer status on website</span>
             </div>
           </div>
         </div>
@@ -200,6 +200,9 @@ export function AppShell({
 
         {/* Scrollable Content Container */}
         <main className="flex-1 w-full max-w-5xl mx-auto px-4 md:px-8 py-5 md:py-8 pb-24 md:pb-12">
+          <div role="note" className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+            Android preview · Real printing, payments and tracking use the official website. Example documents are local; AI tools may require a configured backend.
+          </div>
           {children}
         </main>
 

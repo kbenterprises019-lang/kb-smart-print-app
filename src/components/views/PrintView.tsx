@@ -363,10 +363,10 @@ export function PrintView({
           <article className="w-full rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-4">
             <header className="flex flex-col gap-1">
               <h2 className="font-headline text-xl font-bold text-light-on-surface dark:text-dark-on-surface">
-                {t.checkoutTitle}
+                Estimate only
               </h2>
               <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                {t.checkoutSub}
+                Final prices and payment are handled by the official website.
               </p>
             </header>
 
@@ -423,7 +423,7 @@ export function PrintView({
 
             <div className="flex items-center justify-between pt-3 border-t border-light-outline-variant dark:border-dark-outline-variant">
               <span className="font-title text-base font-semibold text-light-on-surface dark:text-dark-on-surface">
-                {t.totalPayable}
+                Estimated total
               </span>
               <span className="font-mono text-xl font-bold text-light-primary dark:text-dark-primary tabular-nums">
                 {formatINR(grandTotal)}
@@ -433,19 +433,16 @@ export function PrintView({
             <footer className="flex flex-col gap-2.5">
               <button
                 type="button"
-                disabled={queuedFiles.length === 0}
                 onClick={onOpenCheckout}
                 className="w-full inline-flex items-center justify-center gap-2 min-h-12 px-4 rounded-xl bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary text-sm font-semibold transition-colors hover:bg-light-primary-container disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
-                  {queuedFiles.length === 0
-                    ? 'Add files to checkout'
-                    : `Pay ${formatINR(grandTotal)} via Verified UPI`}
+                  Open live print studio
                 </span>
               </button>
               <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant text-center text-pretty">
-                {t.checkoutFootnote}
+                Re-upload your files on the website to place a real order. No payment is taken here.
               </p>
             </footer>
           </article>

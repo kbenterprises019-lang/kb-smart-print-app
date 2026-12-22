@@ -1,0 +1,70 @@
+name: Build and publish Android preview
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'package.json'
+      - 'capacitor.config.json'
+      - 'vite.config.ts'
+      - '.github/workflows/android-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-preview-release
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install app dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Type check and bundle
+        run: |
+          npm run lint
+          npm run build
+          test -s dist/index.html
+      - name: Prepare Android project
+        run: |
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build native Android APK
+        working-directory: android
+        run: bash gradlew assembleDebug --no-daemon
+      - name: Verify APK and calculate checksum
+        run: |
+          mkdir -p release
+          cp android/app/build/outputs/apk/debug/app-debug.apk release/KB-Smart-Print-Android-Preview.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose release/KB-Smart-Print-Android-Preview.apk
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging release/KB-Smart-Print-Android-Preview.apk > release/package-info.txt
+          grep -q "package: name='com.kbenterprises.smartprint'" release/package-info.txt
+          (cd release && sha256sum KB-Smart-Print-Android-Preview.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KB-Smart-Print-Android-Preview
+          path: release/
+      - name: Publish downloadable preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="android-preview-${GITHUB_SHA:0:12}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/KB-Smart-Print-Android-Preview.apk release/SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" release/KB-Smart-Print-Android-Preview.apk release/SHA256SUMS.txt \
+              --target "$GITHUB_SHA" --latest \
+              --title "KB Smart Print Android Preview" \
+              --notes "Installable Android preview. Real payment, print checkout and tracking open the existing official website; files must be uploaded there. No in-app payment is collected. This APK is debug-signed, not a production-signed release. Direct file transfer, permanent signing, and on-device validation remain pending."
+          fi

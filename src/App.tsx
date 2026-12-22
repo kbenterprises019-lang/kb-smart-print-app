@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { openLivePortal } from './utils/livePortal';
 import type {
   Branch,
   CloudDocument,
@@ -18,13 +19,10 @@ import type {
 import {
   INITIAL_BRANCHES,
   INITIAL_DOCUMENTS,
-  INITIAL_ORDERS,
   INITIAL_QUEUED_FILES,
 } from './data/initialData';
 import {
   calculateFilePrice,
-  generateOrderId,
-  generateUpiRef,
   parsePageRangeCount,
 } from './utils/pricing';
 import { getPdfPageCount } from './utils/pdfUtils';
@@ -32,7 +30,6 @@ import { AppShell } from './components/AppShell';
 import { ToastHost } from './components/ToastHost';
 import { HomeView } from './components/views/HomeView';
 import { PrintView } from './components/views/PrintView';
-import { OrdersView } from './components/views/OrdersView';
 import { ToolsView } from './components/views/ToolsView';
 import { ProfileView } from './components/views/ProfileView';
 import { BranchQrModal } from './components/modals/BranchQrModal';
@@ -56,7 +53,7 @@ import { LiveScannerModal } from './components/tools/LiveScannerModal';
 import { OcrModal } from './components/tools/OcrModal';
 import { MediaUtilityModal, type UtilityToolId } from './components/tools/MediaUtilityModal';
 
-const STORAGE_KEY = 'kb_smart_print_state_v1';
+const STORAGE_KEY = 'kb_smart_print_release_v1';
 
 interface PersistedState {
   lang: Language;
@@ -113,7 +110,7 @@ export default function App() {
     Array.isArray(saved.queuedFiles) ? saved.queuedFiles : INITIAL_QUEUED_FILES,
   );
   const [orders, setOrders] = useState<PrintOrder[]>(
-    Array.isArray(saved.orders) && saved.orders.length > 0 ? saved.orders : INITIAL_ORDERS,
+    [],
   );
   const [documents, setDocuments] = useState<CloudDocument[]>(
     Array.isArray(saved.documents) && saved.documents.length > 0 ? saved.documents : INITIAL_DOCUMENTS,
@@ -485,50 +482,10 @@ export default function App() {
     }
   };
 
-  const handleConfirmPaid = (upiApp: string) => {
-    const newOrderId = generateOrderId();
-    const totalPages = queuedFiles.reduce(
-      (acc, f) => acc + parsePageRangeCount(f.pageRange, f.pages) * f.copies,
-      0,
-    );
-    const hasBw = queuedFiles.some((f) => f.category === 'bw');
-    const hasColour = queuedFiles.some((f) => f.category === 'colour');
-    const categoryLabel = hasBw && hasColour ? 'B&W + Colour' : hasColour ? 'CMYK Colour' : 'B&W';
-    const summary =
-      queuedFiles.length === 1
-        ? queuedFiles[0].name
-        : `${queuedFiles[0].name} + ${queuedFiles.length - 1} more`;
-
-    const order: PrintOrder = {
-      id: newOrderId,
-      filesSummary: summary,
-      totalPages,
-      categoryLabel,
-      branchCode: activeBranch.code,
-      createdAt: `Today, ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`,
-      amount: grandTotal,
-      discountApplied: discountAmount,
-      status: activeBranch.pcOnline ? 'printing' : 'queued',
-      upiRef: generateUpiRef(),
-      items: queuedFiles.map((f) => ({
-        name: f.name,
-        pages: parsePageRangeCount(f.pageRange, f.pages),
-        copies: f.copies,
-        paperSize: f.paperSize,
-        sides: f.sides,
-        category: f.category,
-        price: calculateFilePrice(f),
-      })),
-    };
-
-    setOrders((prev) => [order, ...prev]);
-    setQueuedFiles([]);
-    setAppliedPromo(null);
-    setPromoCode('');
+  const handleOpenLiveCheckout = () => {
     setCheckoutOpen(false);
-    setActiveTab('orders');
-    setOrderQrTarget(order);
-    notify(`${upiApp} payment verified! Order ${newOrderId} placed.`, 'success');
+    void openLivePortal('print', activeBranch.code).catch(() =>
+      notify('Could not open the live print website.', 'error'));
   };
 
   const handleToggleBranchPc = (targetId: string) => {
@@ -759,12 +716,14 @@ export default function App() {
       )}
 
       {activeTab === 'orders' && (
-        <OrdersView
-          lang={lang}
-          orders={orders}
-          onShowQr={(order) => setOrderQrTarget(order)}
-          onShowReceipt={(order) => setReceiptTarget(order)}
-        />
+        <section className="rounded-2xl border border-light-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low p-6 space-y-3">
+          <h2 className="text-xl font-bold">Live order tracking</h2>
+          <p className="text-sm">Track real orders on the official KB Smart Print website. Local demo orders are disabled.</p>
+          <button type="button" className="rounded-xl bg-light-primary text-white px-4 py-3 font-semibold"
+            onClick={() => { void openLivePortal('track').catch(() => notify('Could not open order tracking.', 'error')); }}>
+            Track my order
+          </button>
+        </section>
       )}
 
       {activeTab === 'tools' && <ToolsView lang={lang} onOpenTool={(toolId) => handleOpenTool(toolId)} />}
@@ -804,7 +763,7 @@ export default function App() {
           onOpenCloudDocs={() => setDriveOpen('bw')}
           onOpenWhatsappGuide={() => setWhatsappGuideOpen(true)}
           onOpenTool={(toolId) => handleOpenTool(toolId)}
-          onOpenStaffPanel={() => setStaffOpen(true)}
+          onOpenStaffPanel={() => { void openLivePortal('admin').catch(() => notify('Could not open the staff website.', 'error')); }}
           onSignOut={() => notify('Account synced locally. Signed out from session preview.', 'default')}
         />
       )}
@@ -885,7 +844,7 @@ export default function App() {
         branch={activeBranch}
         fileCount={queuedFiles.length}
         onClose={() => setCheckoutOpen(false)}
-        onConfirmPaid={handleConfirmPaid}
+        onOpenLiveCheckout={handleOpenLiveCheckout}
       />
 
       {/* Receipt Modal */}

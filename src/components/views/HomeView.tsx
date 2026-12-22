@@ -85,7 +85,7 @@ export function HomeView({
             }`}
           >
             <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>{branch.pcOnline ? t.pcOnline : t.pcOffline}</span>
+            <span>Check live printer status on website</span>
           </span>
         </div>
 
