@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -75,7 +77,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   }
   Future<void> incoming()async{
     if(owner==null)return;
-    try{final data=await channel.invokeMapMethod<String,dynamic>('takePending');if(data!=null)await openSource(data['path'] as String,data['name'] as String);}
+    try{final data=await channel.invokeMapMethod<String,dynamic>('takePending');if(data!=null){final path=data['path'] as String;try{await openSource(path,data['name'] as String);}finally{await File(path).delete();}}}
     catch(e){notice(e);}
   }
   Future<void> openSource(String path,String name)async{
@@ -94,6 +96,32 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       if(row!=null)await store.markCloud(id,row,'${data['id']}');
       if(current?.path==d.path)setState(()=>current=Document(d.path,d.name,d.mime,cloudId:'${data['id']}'));
       notice('Saved to Cloud Drive.');await refresh();
+    }catch(e){notice(e);}finally{if(mounted&&g==generation)setState(()=>busy=false);}
+  }
+  Future<void> openCloud(Map row,{bool printNow=false})async{
+    if(busy)return;
+    final g=generation;
+    setState(()=>busy=true);
+    Document? doc;
+    int pages=1;
+    try{
+      doc=await api.cloudOpen(row);
+      if(printNow&&doc.pdf){final pdf=await PdfDocument.openFile(doc.path);try{pages=pdf.pages.length;}finally{await pdf.dispose();}}
+      if(mounted&&g==generation)setState((){current=doc;tab=0;});
+    }catch(e){notice(e);doc=null;}
+    finally{if(mounted&&g==generation)setState(()=>busy=false);}
+    if(doc!=null&&printNow&&g==generation)await createPrint(doc,pages);
+  }
+  Future<void> removeCloud(Map row)async{
+    final id=owner,g=generation;if(id==null||busy)return;
+    setState(()=>busy=true);
+    try{
+      await api.remove('/cloud/${row['id']}');
+      if(g!=generation)return;
+      await store.clearCloud(id,'${row['id']}');
+      final d=current;
+      if(d!=null&&d.cloudId==row['id'])setState(()=>current=Document(d.path,d.name,d.mime));
+      await refresh();
     }catch(e){notice(e);}finally{if(mounted&&g==generation)setState(()=>busy=false);}
   }
   Future<void> createPrint(Document doc,int pages)async{
@@ -156,7 +184,14 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     final Widget body=switch(tab){
       0=>current==null?Center(child:FilledButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('Open PDF or image'))):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
       1=>recents.isEmpty?const Center(child:Text('No newly printed documents.')):ListView(children:recents.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),subtitle:const Text('Printed • verified'),onTap:()=>setState((){current=store.document(r);tab=0;}),trailing:Wrap(children:[IconButton(tooltip:'Save to Cloud Drive',onPressed:busy?null:()=>save(store.document(r),row:r),icon:const Icon(Icons.cloud_upload_outlined)),IconButton(tooltip:'Delete',onPressed:()async{if(current?.path==r['path'])setState(()=>current=null);await store.deleteRecent(owner!,r);await refresh();},icon:const Icon(Icons.delete_outline))])))).toList()),
-      2=>cloud.isEmpty?const Center(child:Text('No documents saved.')):ListView(children:cloud.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),onTap:()async{try{final g=generation;final doc=await api.cloudOpen(r as Map);if(mounted&&g==generation)setState((){current=doc;tab=0;});}catch(e){notice(e);}},subtitle:const Text('Open in Reader • Print'),trailing:IconButton(tooltip:'Remove from Cloud Drive',icon:const Icon(Icons.delete_outline),onPressed:()async{try{await api.remove('/cloud/${r['id']}');await refresh();}catch(e){notice(e);}})))).toList()),
+      2=>cloud.isEmpty?const Center(child:Text('No documents saved.')):ListView(children:cloud.map((r)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('${r['name']}',style:Theme.of(context).textTheme.titleMedium),
+        Wrap(spacing:8,children:[
+          TextButton.icon(onPressed:busy?null:()=>openCloud(r as Map),icon:const Icon(Icons.picture_as_pdf),label:const Text('Open in Reader')),
+          TextButton.icon(onPressed:busy?null:()=>openCloud(r as Map,printNow:true),icon:const Icon(Icons.print),label:const Text('Print')),
+          TextButton.icon(onPressed:busy?null:()=>removeCloud(r as Map),icon:const Icon(Icons.delete_outline),label:const Text('Remove from Cloud Drive')),
+        ])
+      ])))).toList()),
       _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.values.map((r)=>Card(child:ListTile(title:Text('${r['id']}'),subtitle:Text('₹${r['totalAmount']??'—'} · ${r['paymentStatus']??'Unknown'}\n${r['printStatus']??'Waiting'}'),trailing:r['paymentStatus']=='AWAITING_PAYMENT'&&r['upiUri'] is String?FilledButton(onPressed:()=>pay(r['upiUri'] as String),child:const Text('Pay UPI')):null))).toList()),
     };
     return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Reader'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders')]));

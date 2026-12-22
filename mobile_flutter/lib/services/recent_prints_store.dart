@@ -47,6 +47,13 @@ class RecentPrintsStore {
     await(await db).delete('recent',where:'owner=?',whereArgs:[owner]);
     for(final x in rows){await _deleteFile(x);}
   }
+  Future<void> clearCloud(String owner,String id)async{
+    final connection=await db;
+    await connection.transaction((t)async{
+      await t.update('recent',{'cloud_id':null},where:'owner=? AND cloud_id=?',whereArgs:[owner,id]);
+      await t.update('pending',{'cloud_id':null},where:'owner=? AND cloud_id=?',whereArgs:[owner,id]);
+    });
+  }
   Future<void> markCloud(String owner,Map row,String id)async{
     await(await db).update('recent',{'cloud_id':id},where:'owner=? AND seq=?',whereArgs:[owner,row['seq']]);
   }
