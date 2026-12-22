@@ -1,0 +1,66 @@
+name: KB Smart Print Dart OTA patch
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Existing Shorebird release version (e.g. 1.0.0+1)'
+        type: string
+        required: true
+      track:
+        description: 'Patch track (beta first; stable for production)'
+        type: choice
+        options: [beta, stable]
+        default: beta
+permissions:
+  contents: read
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    env:
+      SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+      SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+          channel: stable
+      - uses: shorebirdtech/setup-shorebird@v1
+      - name: Prepare original native scaffold
+        run: |
+          test -n "$SHOREBIRD_TOKEN"
+          flutter create --platforms=android --org com.kbenterprises --project-name smartprint /tmp/kb-scaffold
+          cp -a mobile_flutter/android/. /tmp/kb-scaffold/android/
+          cp -a /tmp/kb-scaffold/android/. mobile_flutter/android/
+          cd mobile_flutter
+          python release/configure_gradle.py
+          python release/configure_shorebird.py
+          flutter pub get
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+      - name: Use the original signing key
+        working-directory: mobile_flutter
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE" && test -n "$STORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/kb-release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/kb-release.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+      - name: Publish Dart-only patch
+        working-directory: mobile_flutter
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+          TRACK: ${{ inputs.track }}
+        run: |
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
+          [[ "$TRACK" == beta || "$TRACK" == stable ]]
+          shorebird patch android --release-version "$RELEASE_VERSION" --track "$TRACK" --no-confirm

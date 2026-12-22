@@ -24,6 +24,7 @@ jobs:
       - uses: android-actions/setup-android@v4
       - uses: subosito/flutter-action@v2
         with:
+          flutter-version: 3.50.3
           channel: stable
       - name: Scaffold Android wrapper
         run: |
@@ -54,22 +55,46 @@ jobs:
           printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/kb-release.jks"
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/kb-release.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
           echo "SIGNED=true" >> "$GITHUB_ENV"
-      - name: Build APK
+      - name: Reject incomplete production release configuration
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+        run: |
+          test "$SIGNED" = true
+          test -n "$SHOREBIRD_TOKEN"
+          test -n "$SHOREBIRD_APP_ID"
+      - name: Build validation APK (not eligible for release)
+        if: github.event_name != 'workflow_dispatch' || !inputs.publish
         working-directory: mobile_flutter
         run: flutter build apk --release
+      - uses: shorebirdtech/setup-shorebird@v1
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+      - name: Build actual Shorebird release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+        working-directory: mobile_flutter
+        run: |
+          python release/configure_shorebird.py
+          shorebird release android --artifact apk --flutter-version 3.50.3 --no-confirm
       - name: Verify release signature
-        if: env.SIGNED == 'true'
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && env.SIGNED == 'true'
         working-directory: mobile_flutter
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
           "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --verbose "$APK"
           cp "$APK" KB-Smart-Print.apk
+          python release/release_metadata.py
       - uses: actions/upload-artifact@v4
         with:
           name: native-android-build
-          path: mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
+            mobile_flutter/android-update-metadata.json
       - name: Publish signed APK
         if: github.event_name == 'workflow_dispatch' && inputs.publish && env.SIGNED == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "android-native-${GITHUB_SHA:0:12}" mobile_flutter/KB-Smart-Print.apk --target "$GITHUB_SHA" --title "KB Smart Print Android" --notes "Signed standalone Flutter Android release."
+        run: gh release create "android-native-${GITHUB_SHA:0:12}" mobile_flutter/KB-Smart-Print.apk mobile_flutter/android-update-metadata.json --target "$GITHUB_SHA" --title "KB Smart Print Android" --notes "Signed standalone Flutter Android release."

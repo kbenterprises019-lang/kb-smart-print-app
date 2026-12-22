@@ -19,4 +19,5 @@ debug = 'signingConfig = signingConfigs.getByName("debug")'
 if debug not in s:
     raise SystemExit("Flutter template signing line changed; release build stopped.")
 s = s.replace(debug, 'signingConfig = if (kbKeyFile.exists()) signingConfigs.getByName("release") else null')
+s += '\ndependencies { implementation("androidx.core:core:1.13.1") }\n'
 p.write_text(s)

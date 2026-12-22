@@ -11,11 +11,21 @@ import 'services/api.dart';
 import 'services/recent_prints_store.dart';
 import 'screens/reader.dart';
 import 'screens/print_settings.dart';
+import 'services/update_coordinator.dart';
+import 'screens/update_banner.dart';
 
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const KBApp());}
-class KBApp extends StatelessWidget {
+class KBApp extends StatefulWidget {
   const KBApp({super.key});
-  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:'KB Smart Print',theme:ThemeData(useMaterial3:true,colorSchemeSeed:const Color(0xff174ea6)),home:const CustomerHome());
+  @override State<KBApp> createState()=>_KBAppState();
+}
+class _KBAppState extends State<KBApp> with WidgetsBindingObserver {
+  final updates=UpdateCoordinator();
+  @override void initState(){super.initState();WidgetsBinding.instance.addObserver(this);unawaited(updates.check());}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.resumed)unawaited(updates.check());}
+  @override void dispose(){WidgetsBinding.instance.removeObserver(this);updates.dispose();super.dispose();}
+  @override Widget build(BuildContext context)=>MaterialApp(debugShowCheckedModeBanner:false,title:'KB Smart Print',theme:ThemeData(useMaterial3:true,colorSchemeSeed:const Color(0xff174ea6)),home:const CustomerHome(),
+    builder:(context,child)=>Column(children:[Expanded(child:child!),UpdateBanner(updates:updates)]));
 }
 class CustomerHome extends StatefulWidget{
   const CustomerHome({super.key});
@@ -85,7 +95,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     if(mounted&&g==generation&&owner!=null)setState((){current=d;tab=0;});
   }
   Future<void> pick()async{
-    try{final r=await FilePicker.platform.pickFiles(type:FileType.custom,allowedExtensions:['pdf','jpg','jpeg','png','webp']);if(r!=null&&r.files.single.path!=null)await openSource(r.files.single.path!,r.files.single.name);}
+    try{final r=await FilePicker.pickFiles(type:FileType.custom,allowedExtensions:['pdf','jpg','jpeg','png','webp']);if(r.isNotEmpty&&r.single.path!=null)await openSource(r.single.path!,r.single.name);}
     catch(e){notice(e);}
   }
   Future<void> save(Document d,{Map? row})async{

@@ -49,3 +49,28 @@ reader rendering, navigation/search; logout; UPI app return and actual verified
 payment; branch queue completion; six newly completed orders and manual delete;
 Cloud Drive account isolation and removal; direct APK download signature and
 headers. No actual paid order or physical print has been created by this build.
+
+## Online updates (Dart patches and native updates)
+
+Register this app once in the owner's Shorebird account. Set the repository
+variable `SHOREBIRD_APP_ID` to that registered UUID and Actions secret
+`SHOREBIRD_TOKEN` to the CI token. The production build workflow requires these
+and the existing persistent Android signing secrets; it will not publish a
+plain Flutter build as an OTA-capable release.
+
+Use the Native Flutter Android workflow with publish=true for the initial
+Shorebird release. For later Dart-only changes use the KB Smart Print Dart OTA
+patch workflow targeting the existing release version (beta before stable).
+Native changes require a new, increasing Flutter build number and another
+Shorebird release signed by the same key. Update the two Cloudflare Pages
+variables together from the exact release's android-update-metadata.json:
+`KB_ANDROID_APK_URL` = assetUrl, `KB_ANDROID_UPDATE_MANIFEST` = full JSON.
+The customer sees only the shop HTTPS download URL, never the GitHub origin.
+
+Patches check at cold launch and resume and apply on a later cold launch. Native
+updates are opt-in via the in-app banner, with visible download progress. Android
+may require one-time permission to install packages and its normal installer
+confirmation; no attempt is made to bypass either. The verified APK is deleted
+on installer return/failure or by the replacement app at next start; an
+abandoned permission-stage APK is removed on discard or after 24h. The updater
+does not touch the secure session, recent print database, or cloud files.

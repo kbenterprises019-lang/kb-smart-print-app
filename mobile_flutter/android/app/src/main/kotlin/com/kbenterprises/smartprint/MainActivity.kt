@@ -13,11 +13,13 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
+    private lateinit var updates: ApkUpdateBridge
     private var pending: Map<String,String>? = null
     private val executor = Executors.newSingleThreadExecutor()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) accept(intent)
+        if (::updates.isInitialized) updates.cleanupCompleted()
     }
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -26,6 +28,7 @@ class MainActivity : FlutterActivity() {
     }
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        updates = ApkUpdateBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "kb.smartprint/intents")
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
@@ -42,6 +45,11 @@ class MainActivity : FlutterActivity() {
             }
         }
         if (pending != null) channel?.invokeMethod("incoming", null)
+    }
+    @Deprecated("Used by Android package installer result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (::updates.isInitialized) updates.onActivityResult(requestCode, resultCode)
     }
     @Suppress("DEPRECATION")
     private fun accept(intent: Intent?) {
