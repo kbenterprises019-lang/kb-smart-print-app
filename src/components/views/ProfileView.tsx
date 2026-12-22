@@ -16,6 +16,7 @@ import {
 import type { Branch, CloudDocument, Language, ToolId } from '../../types';
 import { I18N } from '../../data/i18n';
 import { PWAInstallButton } from '../PWAInstallButton';
+import { exportWorkspaceBackup, importWorkspaceBackup, workspaceCommand } from '../../utils/embeddedWorkspace';
 
 interface ProfileViewProps {
   lang: Language;
@@ -35,6 +36,7 @@ interface ProfileViewProps {
   onOpenTool: (tool: ToolId) => void;
   onOpenStaffPanel: () => void;
   onSignOut: () => void;
+  embeddedWorkspace?: boolean;
 }
 
 export function ProfileView({
@@ -55,6 +57,7 @@ export function ProfileView({
   onOpenTool,
   onOpenStaffPanel,
   onSignOut,
+  embeddedWorkspace = false,
 }: ProfileViewProps) {
   const t = I18N[lang];
   const totalMB = documents.reduce((acc, d) => acc + d.sizeMB, 41.5);
@@ -251,7 +254,7 @@ export function ProfileView({
                 </span>
               </div>
             </div>
-            <PWAInstallButton />
+            {!embeddedWorkspace && <PWAInstallButton />}
           </div>
 
           <div className="p-4 flex items-center justify-between gap-3">
@@ -352,7 +355,7 @@ export function ProfileView({
             <ChevronRight className="w-4 h-4 text-light-on-surface-variant shrink-0" aria-hidden="true" />
           </button>
 
-          <button
+          {!embeddedWorkspace && <button
             type="button"
             onClick={onOpenStaffPanel}
             className="w-full p-4 flex items-center justify-between gap-3 text-left hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high cursor-pointer"
@@ -369,7 +372,12 @@ export function ProfileView({
               </div>
             </div>
             <ChevronRight className="w-4 h-4 text-light-on-surface-variant shrink-0" aria-hidden="true" />
-          </button>
+          </button>}
+          {embeddedWorkspace && <div className="p-4 flex flex-col gap-3">
+            <button type="button" onClick={() => void workspaceCommand('cloud')}>Open native Cloud Drive</button>
+            <button type="button" onClick={() => void exportWorkspaceBackup().catch(e => alert(String(e)))}>Export workspace backup</button>
+            <label>Import original workspace backup<input type="file" accept="application/json,.json" onChange={e => { const file=e.target.files?.[0]; if(file) void importWorkspaceBackup(file).catch(err => alert(String(err))); }} /></label>
+          </div>}
         </article>
 
         <button

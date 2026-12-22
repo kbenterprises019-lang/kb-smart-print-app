@@ -45,7 +45,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   final Map<String,Map<String,dynamic>> statuses={};
   @override void initState(){
     super.initState();WidgetsBinding.instance.addObserver(this);
-    channel.setMethodCallHandler((c)async{if(c.method=='incoming')await incoming();else if(c.method=='incomingError')notice(c.arguments??'Cannot open file');});
+    channel.setMethodCallHandler((c)async{if(c.method=='incoming')await incoming();else if(c.method=='incomingError')notice(c.arguments??'Cannot open file');else if(c.method=='workspaceResult')await workspaceResult(Map<String,dynamic>.from(c.arguments as Map));});
     timer=Timer.periodic(const Duration(seconds:5),(_)=>poll());
     restore();
   }
@@ -92,6 +92,26 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   Future<void> openSource(String path,String name)async{
     final g=generation;final d=await Document.copy(path,name);
     if(mounted&&g==generation&&owner!=null)setState((){current=d;tab=0;});
+  }
+  Future<void> openWorkspace()async{
+    final id=owner;if(id==null)return;
+    try{await channel.invokeMethod<void>('openWorkspace',id);}catch(e){notice(e);}
+  }
+  Future<void> workspaceResult(Map<String,dynamic> data)async{
+    if(owner==null||data['owner']!=owner)return;
+    try{
+      switch(data['command']){
+        case 'pick': await pick();break;
+        case 'track': if(mounted)setState(()=>tab=3);await poll();break;
+        case 'cloud': if(mounted)setState(()=>tab=2);await refresh();break;
+        case 'logout': await logout();break;
+        case 'print':
+          final file=File(data['path'] as String);
+          await openSource(file.path,data['name'] as String);
+          await file.delete();
+          break;
+      }
+    }catch(e){notice(e);}
   }
   Future<void> pick()async{
     try{await channel.invokeMethod<void>('pickFile');}
@@ -203,6 +223,6 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       ])))).toList()),
       _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.values.map((r)=>Card(child:ListTile(title:Text('${r['id']}'),subtitle:Text('₹${r['totalAmount']??'—'} · ${r['paymentStatus']??'Unknown'}\n${r['printStatus']??'Waiting'}'),trailing:r['paymentStatus']=='AWAITING_PAYMENT'&&r['upiUri'] is String?FilledButton(onPressed:()=>pay(r['upiUri'] as String),child:const Text('Pay UPI')):null))).toList()),
     };
-    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Reader'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders')]));
+    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Reader'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders')]));
   }
 }

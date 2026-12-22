@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { openLivePortal } from './utils/livePortal';
+import { isEmbeddedWorkspace, workspaceStorageKey, workspaceCommand, transferWorkspaceFile } from './utils/embeddedWorkspace';
 import type {
   Branch,
   CloudDocument,
@@ -53,7 +54,7 @@ import { LiveScannerModal } from './components/tools/LiveScannerModal';
 import { OcrModal } from './components/tools/OcrModal';
 import { MediaUtilityModal, type UtilityToolId } from './components/tools/MediaUtilityModal';
 
-const STORAGE_KEY = 'kb_smart_print_release_v1';
+const STORAGE_KEY = workspaceStorageKey('kb_smart_print_release_v1');
 
 interface PersistedState {
   lang: Language;
@@ -110,7 +111,7 @@ export default function App() {
     Array.isArray(saved.queuedFiles) ? saved.queuedFiles : INITIAL_QUEUED_FILES,
   );
   const [orders, setOrders] = useState<PrintOrder[]>(
-    [],
+    isEmbeddedWorkspace && Array.isArray(saved.orders) ? saved.orders : [],
   );
   const [documents, setDocuments] = useState<CloudDocument[]>(
     Array.isArray(saved.documents) && saved.documents.length > 0 ? saved.documents : INITIAL_DOCUMENTS,
@@ -168,6 +169,7 @@ export default function App() {
   const [readingPdf, setReadingPdf] = useState<{ doc: CloudDocument; blobUrl?: string } | null>(null);
   const [pdfBlobUrls, setPdfBlobUrls] = useState<Record<string, string>>({});
   const pdfBlobUrlsRef = useRef<Record<string, string>>({});
+  const workspacePrintFiles = useRef<Record<string, File>>({});
   useEffect(() => {
     pdfBlobUrlsRef.current = pdfBlobUrls;
   }, [pdfBlobUrls]);
@@ -318,6 +320,7 @@ export default function App() {
             : Math.max(1, Math.round(file.size / 65000));
 
       const qfId = `qf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      if (isEmbeddedWorkspace) workspacePrintFiles.current[qfId] = file;
       if (docType === 'pdf') {
         const blobUrl = URL.createObjectURL(file);
         newBlobs[qfId] = blobUrl;
@@ -367,6 +370,12 @@ export default function App() {
       copies: 1,
       addedAt: 'Just now',
     };
+    if (isEmbeddedWorkspace) {
+      const url = pdfBlobUrlsRef.current[doc.id] || pdfBlobUrlsRef.current[doc.name];
+      if (url) void fetch(url).then(r => r.blob()).then(blob => {
+        workspacePrintFiles.current[newItem.id] = new File([blob], doc.name, { type: blob.type });
+      }).catch(() => notify('Re-select the original file before printing.', 'warning'));
+    }
     setQueuedFiles((prev) => [newItem, ...prev]);
     setActiveEditor(null);
     setActiveTab('print');
@@ -484,6 +493,13 @@ export default function App() {
 
   const handleOpenLiveCheckout = () => {
     setCheckoutOpen(false);
+    if (isEmbeddedWorkspace) {
+      if (queuedFiles.length !== 1) { notify('Native print accepts one document per order. Select one file in Print Studio or open the native reader.', 'warning'); return; }
+      const file = workspacePrintFiles.current[queuedFiles[0].id];
+      if (!file) { void workspaceCommand('pick'); return; }
+      void transferWorkspaceFile(file, 'print').catch(e => notify(String(e), 'error'));
+      return;
+    }
     void openLivePortal('print', activeBranch.code).catch(() =>
       notify('Could not open the live print website.', 'error'));
   };
@@ -706,6 +722,7 @@ export default function App() {
             );
           }}
           onRemoveFile={(fileId) => {
+            delete workspacePrintFiles.current[fileId];
             setQueuedFiles((prev) => prev.filter((f) => f.id !== fileId));
             notify('Removed file from print queue', 'default');
           }}
@@ -764,7 +781,8 @@ export default function App() {
           onOpenWhatsappGuide={() => setWhatsappGuideOpen(true)}
           onOpenTool={(toolId) => handleOpenTool(toolId)}
           onOpenStaffPanel={() => { void openLivePortal('admin').catch(() => notify('Could not open the staff website.', 'error')); }}
-          onSignOut={() => notify('Account synced locally. Signed out from session preview.', 'default')}
+          embeddedWorkspace={isEmbeddedWorkspace}
+          onSignOut={() => isEmbeddedWorkspace ? void workspaceCommand('logout') : notify('Account synced locally. Signed out from session preview.', 'default')}
         />
       )}
 
@@ -851,14 +869,14 @@ export default function App() {
       <ReceiptModal order={receiptTarget} onClose={() => setReceiptTarget(null)} />
 
       {/* Staff & Admin Console */}
-      <StaffAdminModal
+      {!isEmbeddedWorkspace && <StaffAdminModal
         open={staffOpen}
         branch={activeBranch}
         orders={orders}
         onClose={() => setStaffOpen(false)}
         onToggleBranchPc={handleToggleBranchPc}
         onAdvanceOrderStatus={handleAdvanceOrder}
-      />
+      />}
 
       {/* WhatsApp Direct Print Guide */}
       <WhatsappGuideModal

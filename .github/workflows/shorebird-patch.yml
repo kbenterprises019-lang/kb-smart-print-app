@@ -37,6 +37,9 @@ jobs:
           BASE_VERSION="$(git show "refs/tags/$RELEASE_TAG:mobile_flutter/pubspec.yaml" | sed -n 's/^version: *//p')"
           test "$BASE_VERSION" = "$RELEASE_VERSION"
           git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- mobile_flutter/android mobile_flutter/pubspec.yaml mobile_flutter/release
+          if git cat-file -e "refs/tags/$RELEASE_TAG:vite.workspace.config.ts" 2>/dev/null; then
+            git diff --exit-code "refs/tags/$RELEASE_TAG" HEAD -- src public index.html package.json bun.lock vite.workspace.config.ts
+          fi
           while IFS= read -r changed; do
             case "$changed" in
               mobile_flutter/lib/*.dart|mobile_flutter/test/*.dart|mobile_flutter/README.md|mobile_flutter/.gitignore) ;;
@@ -53,6 +56,17 @@ jobs:
           flutter-version: 3.50.3
           channel: stable
       - uses: shorebirdtech/setup-shorebird@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle original workspace
+        if: ${{ hashFiles('vite.workspace.config.ts') != '' }}
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npm run lint
+          npx vite build --config vite.workspace.config.ts
+          mkdir -p mobile_flutter/android/app/src/main/assets/workspace
+          cp -a dist-workspace/. mobile_flutter/android/app/src/main/assets/workspace/
       - name: Prepare original native scaffold
         run: |
           test -n "$SHOREBIRD_TOKEN"

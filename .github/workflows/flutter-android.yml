@@ -33,6 +33,16 @@ jobs:
           cp -a /tmp/kb-scaffold/android/. mobile_flutter/android/
           cd mobile_flutter
           python release/configure_gradle.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Bundle original workspace
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npm run lint
+          npx vite build --config vite.workspace.config.ts
+          mkdir -p mobile_flutter/android/app/src/main/assets/workspace
+          cp -a dist-workspace/. mobile_flutter/android/app/src/main/assets/workspace/
       - name: Resolve and validate
         working-directory: mobile_flutter
         run: |

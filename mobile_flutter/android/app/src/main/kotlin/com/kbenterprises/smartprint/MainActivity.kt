@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val pickRequest = 4818
+    private val workspaceRequest = 4819
     private var channel: MethodChannel? = null
     private lateinit var updates: ApkUpdateBridge
     private var pending: Map<String,String>? = null
@@ -34,6 +35,14 @@ class MainActivity : FlutterActivity() {
         channel?.setMethodCallHandler { call, result ->
             when (call.method) {
                 "takePending" -> { result.success(pending); pending = null }
+                "openWorkspace" -> {
+                    try {
+                        val owner = call.arguments as String
+                        require(owner.matches(Regex("[A-Za-z0-9_-]{1,128}")))
+                        startActivityForResult(Intent(this, LegacyWorkspaceActivity::class.java).putExtra("owner",owner),workspaceRequest)
+                        result.success(null)
+                    } catch(e:Exception) { result.error("WORKSPACE_UNAVAILABLE","Cannot open original tools.",null) }
+                }
                 "pickFile" -> {
                     try {
                         val picker=Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -64,6 +73,10 @@ class MainActivity : FlutterActivity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == pickRequest && resultCode == android.app.Activity.RESULT_OK) {
             data?.data?.let { uri -> accept(Intent(Intent.ACTION_VIEW).setDataAndType(uri,contentResolver.getType(uri))) }
+        }
+        if (requestCode == workspaceRequest && resultCode == android.app.Activity.RESULT_OK && data != null) {
+            val payload = mapOf("owner" to data.getStringExtra("owner"), "command" to data.getStringExtra("command"), "path" to data.getStringExtra("path"), "name" to data.getStringExtra("name"))
+            channel?.invokeMethod("workspaceResult",payload)
         }
         if (::updates.isInitialized) updates.onActivityResult(requestCode, resultCode)
     }
