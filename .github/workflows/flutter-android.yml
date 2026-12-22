@@ -83,23 +83,29 @@ jobs:
         env:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         if: github.event_name == 'workflow_dispatch' && inputs.publish && env.SIGNED == 'true'
         working-directory: mobile_flutter
         run: |
+          set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-release.apk
           SIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
-          "$SIGNER" verify --verbose "$APK"
-          EXPECTED="$(keytool -exportcert -keystore "$RUNNER_TEMP/kb-release.jks" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
-          ACTUAL="$("$SIGNER" verify --print-certs "$APK" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
-          test -n "$EXPECTED" && test "$EXPECTED" = "$ACTUAL"
-          cp "$APK" KB-Smart-Print.apk
+          EXPECTED="$(keytool -exportcert -storetype PKCS12 -keystore "$RUNNER_TEMP/kb-release.jks" -alias "$KEY_ALIAS" -storepass:env STORE_PASSWORD | sha256sum | cut -d ' ' -f 1)"
+          test "$EXPECTED" = "8488933018ebdee85771a98b7cf1e9f04536fff92108ad2586041760f732de46"
+          # Explicitly sign the final artifact using the permanent owner release key.
+          "$SIGNER" sign --ks "$RUNNER_TEMP/kb-release.jks" --ks-type PKCS12 --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out KB-Smart-Print.apk "$APK"
+          "$SIGNER" verify --verbose --print-certs KB-Smart-Print.apk | tee "$RUNNER_TEMP/kb-apk-certs.txt"
+          ACTUAL="$(sed -nE 's/^[[:space:]]*Signer #1 certificate SHA-256 digest:[[:space:]]*//p' "$RUNNER_TEMP/kb-apk-certs.txt" | tr -d ':[:space:]' | tr 'A-F' 'a-f')"
+          echo "Permanent release certificate SHA-256: $EXPECTED"
+          test "$ACTUAL" = "$EXPECTED"
           python release/release_metadata.py
       - uses: actions/upload-artifact@v4
         with:
           name: native-android-build
           path: |
-            mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
+            mobile_flutter/KB-Smart-Print.apk
             mobile_flutter/android-update-metadata.json
+            mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
       - name: Publish signed APK
         if: github.event_name == 'workflow_dispatch' && inputs.publish && env.SIGNED == 'true'
         env:
