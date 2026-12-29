@@ -28,6 +28,9 @@ class LocalDocumentEditorActivity : Activity() {
         "docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "xlsx" to "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "pptx" to "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+    private val outputMimes = mimes + mapOf("jpg" to "image/jpeg", "jpeg" to "image/jpeg", "png" to "image/png", "txt" to "text/plain")
+    private val scanFiles = mutableListOf<java.io.File>()
+    private var cameraUri: Uri? = null
     private val asset = "file:///android_asset/kb_document_editor.html"
     private var chooser: ValueCallback<Array<Uri>>? = null
     private var saveBytes: ByteArray? = null
@@ -55,6 +58,21 @@ class LocalDocumentEditorActivity : Activity() {
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 chooser?.onReceiveValue(null); chooser = cb
+                if(params.isCaptureEnabled) {
+                    try {
+                        val dir = java.io.File(cacheDir, "doc-scans").apply { mkdirs() }
+                        val photo = java.io.File.createTempFile("scan-", ".jpg", dir)
+                        scanFiles.add(photo)
+                        val uri = androidx.core.content.FileProvider.getUriForFile(this@LocalDocumentEditorActivity, "${packageName}.updates", photo)
+                        cameraUri = uri
+                        startActivityForResult(Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                            putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                            clipData = android.content.ClipData.newRawUri("scan", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                        }, 883)
+                        return true
+                    } catch (_: Exception) { cameraUri = null }
+                }
                 try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
                     val extraMimes=mapOf("txt" to "text/plain","csv" to "text/csv","png" to "image/png","jpg" to "image/jpeg","jpeg" to "image/jpeg","webp" to "image/webp")
@@ -65,6 +83,7 @@ class LocalDocumentEditorActivity : Activity() {
                     }.distinct().toTypedArray()
                     val supported=(mimes.values+listOf("image/png","image/jpeg","image/webp","text/plain","text/csv")).toTypedArray()
                     putExtra(Intent.EXTRA_MIME_TYPES, if(requested.isEmpty()||requested.contains("*/*")) supported else requested)
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }, 881) } catch (_: Exception) { chooser?.onReceiveValue(null); chooser = null }
                 return true
@@ -129,13 +148,13 @@ class LocalDocumentEditorActivity : Activity() {
         @JavascriptInterface @Synchronized fun append(piece:String){if(piece.length>131072||chunks.length+piece.length>30*1024*1024){bad=true;chunks=StringBuilder();return};if(!bad)chunks.append(piece)}
         @JavascriptInterface @Synchronized fun finish(name:String){
             val ext=name.substringAfterLast('.', "").lowercase()
-            if(bad||ext !in mimes||name.contains('/')||name.contains('\\')){message("Invalid output");return}
+            if(bad||ext !in outputMimes||name.contains('/')||name.contains('\\')){message("Invalid output");return}
             val bytes=try{Base64.decode(chunks.toString(),Base64.DEFAULT)}catch(_:Exception){message("Invalid output");return}finally{chunks=StringBuilder()}
             if(bytes.isEmpty()||bytes.size>20*1024*1024){message("Output exceeds 20 MB");return}
             if(Build.VERSION.SDK_INT>=29)io.execute{
                 var uri:Uri?=null
                 try {
-                    val values=ContentValues().apply{put(MediaStore.Downloads.DISPLAY_NAME,name.take(180));put(MediaStore.Downloads.MIME_TYPE,mimes.getValue(ext));put(MediaStore.Downloads.RELATIVE_PATH,"Download/KB Smart Print");put(MediaStore.Downloads.IS_PENDING,1)}
+                    val values=ContentValues().apply{put(MediaStore.Downloads.DISPLAY_NAME,name.take(180));put(MediaStore.Downloads.MIME_TYPE,outputMimes.getValue(ext));put(MediaStore.Downloads.RELATIVE_PATH,"Download/KB Smart Print");put(MediaStore.Downloads.IS_PENDING,1)}
                     val dest=contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI,values)?:throw IllegalStateException();uri=dest
                     contentResolver.openOutputStream(dest)?.use{it.write(bytes)}?:throw IllegalStateException()
                     contentResolver.update(dest,ContentValues().apply{put(MediaStore.Downloads.IS_PENDING,0)},null,null)
@@ -144,16 +163,20 @@ class LocalDocumentEditorActivity : Activity() {
             }else runOnUiThread{
                 if(saveBytes!=null){message("Finish previous save");return@runOnUiThread}
                 saveBytes=bytes
-                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type=mimes.getValue(ext);putExtra(Intent.EXTRA_TITLE,name)},882)
+                startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type=outputMimes.getValue(ext);putExtra(Intent.EXTRA_TITLE,name)},882)
             }
         }
     }
     @Deprecated("Document picker callbacks")
     override fun onActivityResult(req:Int,result:Int,data:Intent?){
         super.onActivityResult(req,result,data)
-        if(req==881){chooser?.onReceiveValue(if(result==RESULT_OK)data?.data?.let{arrayOf(it)}else null);chooser=null}
+        if(req==881){
+            val selected = if(result==RESULT_OK) data?.clipData?.let { clip -> Array(clip.itemCount) { clip.getItemAt(it).uri } } ?: data?.data?.let{arrayOf(it)} else null
+            chooser?.onReceiveValue(selected);chooser=null
+        }
+        if(req==883){val uri=cameraUri;cameraUri=null;chooser?.onReceiveValue(if(result==RESULT_OK&&uri!=null)arrayOf(uri)else null);chooser=null}
         if(req==882){val bytes=saveBytes;saveBytes=null;if(result==RESULT_OK&&bytes!=null)data?.data?.let{uri->io.execute{try{contentResolver.openOutputStream(uri)?.use{it.write(bytes)}?:throw IllegalStateException();message("Saved document")}catch(_:Exception){message("Save failed")}}}}
     }
     private fun message(s:String)=runOnUiThread{if(!isFinishing)Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
-    override fun onDestroy(){generation++;ownedInput?.delete();chooser?.onReceiveValue(null);web.removeJavascriptInterface("KBLocalNative");web.destroy();io.shutdown();super.onDestroy()}
+    override fun onDestroy(){generation++;ownedInput?.delete();scanFiles.forEach{it.delete()};chooser?.onReceiveValue(null);web.removeJavascriptInterface("KBLocalNative");web.destroy();io.shutdown();super.onDestroy()}
 }
