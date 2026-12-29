@@ -43,6 +43,8 @@ jobs:
           npx vite build --config vite.workspace.config.ts
           mkdir -p mobile_flutter/android/app/src/main/assets/workspace
           cp -a dist-workspace/. mobile_flutter/android/app/src/main/assets/workspace/
+          gzip -dk mobile_flutter/android/app/src/main/assets/kb_document_editor.html.gz
+          rm mobile_flutter/android/app/src/main/assets/kb_document_editor.html.gz
       - name: Resolve and validate
         working-directory: mobile_flutter
         run: |
@@ -121,3 +123,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "android-native-${GITHUB_SHA:0:12}" mobile_flutter/KB-Smart-Print.apk mobile_flutter/android-update-metadata.json --target "$GITHUB_SHA" --title "KB Smart Print Android" --notes "Signed standalone Flutter Android release."
+

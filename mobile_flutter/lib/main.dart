@@ -35,8 +35,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   late final api=Api(auth);
   final channel=const MethodChannel('kb.smartprint/intents');
   final login=TextEditingController(),password=TextEditingController();
-  String? owner,error;
-  bool loading=true,busy=false,polling=false,register=false;
+  String? owner,error,accountLogin;
+  bool loading=true,busy=false,polling=false,register=false,showPassword=false;
   int tab=0,generation=0;
   Document? current;
   Timer? timer;
@@ -53,7 +53,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.resumed){incoming();poll();}}
   void notice(Object e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
   Future<void> restore()async{
-    try{if(await auth.restore()!=null){final s=await api.get('/session');owner='${s['user']['id']}';await refresh();}}
+    try{if(await auth.restore()!=null){final s=await api.get('/session');owner='${s['user']['id']}';accountLogin=s['user']['login'] as String;await refresh();}}
     catch(e){if(e is ApiError&&e.status==401)await auth.clear();else error='Cannot reconnect. Sign in again when online.';}
     finally{if(mounted)setState(()=>loading=false);await incoming();await poll();}
   }
@@ -63,15 +63,16 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     try{
       final data=await api.post(register?'/register':'/login',{'login':login.text.trim(),'password':password.text});
       final id='${data['user']['id']}';
+      final username=data['user']['login'] as String;
       await auth.save(data['token'] as String);
-      if(!mounted)return;setState((){owner=id;generation++;password.clear();tab=0;});
+      if(!mounted)return;setState((){owner=id;accountLogin=username;generation++;password.clear();login.clear();showPassword=false;tab=4;});
       await refresh();await incoming();await poll();
     }catch(e){setState(()=>error='$e');}
     finally{if(mounted)setState(()=>busy=false);}
   }
   Future<void> logout()async{
     final previous=auth.token;
-    setState((){owner=null;generation++;current=null;recents=[];cloud=[];statuses.clear();error=null;busy=false;});
+    setState((){owner=null;accountLogin=null;generation++;current=null;recents=[];cloud=[];statuses.clear();error=null;busy=false;register=false;showPassword=false;login.clear();password.clear();});
     try{await auth.clear();}
     catch(e){notice('Local logout cleanup failed: $e');}
     if(previous!=null){try{await api.post('/logout',{},token:previous);}catch(_){}}
@@ -86,16 +87,23 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   }
   Future<void> incoming()async{
     if(owner==null)return;
-    try{final data=await channel.invokeMapMethod<String,dynamic>('takePending');if(data!=null){final path=data['path'] as String;try{await openSource(path,data['name'] as String);}finally{await File(path).delete();}}}
+    try{final data=await channel.invokeMapMethod<String,dynamic>('takePending');if(data!=null){final path=data['path'] as String;
+      if((data['mime'] as String? ?? '').startsWith('application/vnd.openxmlformats-officedocument.')){
+        try{await channel.invokeMethod<void>('openProTools',data);}catch(e){await File(path).delete();rethrow;}
+      }else{try{await openSource(path,data['name'] as String);}finally{await File(path).delete();}}}}
     catch(e){notice(e);}
   }
   Future<void> openSource(String path,String name)async{
     final g=generation;final d=await Document.copy(path,name);
     if(mounted&&g==generation&&owner!=null)setState((){current=d;tab=0;});
   }
+  Future<void> openProTools()async{
+    if(owner==null)return;
+    try{await channel.invokeMethod<void>('openProTools');}catch(e){notice(e);}
+  }
   Future<void> openWorkspace()async{
     final id=owner;if(id==null)return;
-    try{await channel.invokeMethod<void>('openWorkspace',id);}catch(e){notice(e);}
+    try{await channel.invokeMethod<void>('openWorkspace',{'owner':id,'login':accountLogin??''});}catch(e){notice(e);}
   }
   Future<void> workspaceResult(Map<String,dynamic> data)async{
     if(owner==null||data['owner']!=owner)return;
@@ -203,12 +211,12 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
     if(owner==null)return Scaffold(body:SafeArea(child:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(28),child:Column(mainAxisSize:MainAxisSize.min,children:[
       const Icon(Icons.print_rounded,size:62),Text('KB Smart Print',style:Theme.of(context).textTheme.headlineMedium),
-      const SizedBox(height:28),TextField(controller:login,decoration:const InputDecoration(labelText:'Phone or email'),autocorrect:false),
-      TextField(controller:password,obscureText:true,decoration:const InputDecoration(labelText:'Password (10+ characters)')),
+      const SizedBox(height:28),TextField(controller:login,decoration:InputDecoration(labelText:register?'Unique username':'Username, phone or email'),autocorrect:false),
+      TextField(controller:password,obscureText:!showPassword,autocorrect:false,enableSuggestions:false,decoration:InputDecoration(labelText:'Password',suffixIcon:IconButton(tooltip:showPassword?'Hide password':'Show password',icon:Icon(showPassword?Icons.visibility_off:Icons.visibility),onPressed:()=>setState(()=>showPassword=!showPassword)))),
       if(error!=null)Text(error!,style:const TextStyle(color:Colors.red)),const SizedBox(height:16),
       FilledButton(onPressed:busy?null:signIn,child:Text(register?'Create account':'Login')),
       TextButton(onPressed:()=>setState(()=>register=!register),child:Text(register?'Back to login':'Create a customer account')),
-      const Text('Phone/email is an account identifier, not verified ownership.'),
+      if(register)const Text('Choose a unique username. Use at least 6 characters for your password, including letters, numbers and symbols; a longer password is recommended.'),
     ])))));
     final Widget body=switch(tab){
       0=>current==null?Center(child:FilledButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('Open PDF or image'))):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
@@ -221,8 +229,21 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           TextButton.icon(onPressed:busy?null:()=>removeCloud(r as Map),icon:const Icon(Icons.delete_outline),label:const Text('Remove from Cloud Drive')),
         ])
       ])))).toList()),
+      4=>ListView(padding:const EdgeInsets.all(20),children:[
+        const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),
+        const SizedBox(height:12),
+        Center(child:Text(accountLogin??'Customer account',style:Theme.of(context).textTheme.titleLarge)),
+        const Center(child:Text('Signed in to KB Smart Print')),
+        const SizedBox(height:24),
+        ListTile(leading:const Icon(Icons.folder_open),title:const Text('Print files'),onTap:()=>setState(()=>tab=0)),
+        ListTile(leading:const Icon(Icons.apps),title:const Text('Word, PDF, Excel and PowerPoint'),onTap:busy?null:openProTools),
+        ListTile(leading:const Icon(Icons.cloud_outlined),title:const Text('Cloud Drive'),onTap:(){setState(()=>tab=2);refresh();}),
+        ListTile(leading:const Icon(Icons.history),title:const Text('Recent Printed'),onTap:()=>setState(()=>tab=1)),
+        ListTile(leading:const Icon(Icons.logout),title:const Text('Logout'),onTap:logout),
+      ]),
       _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.values.map((r)=>Card(child:ListTile(title:Text('${r['id']}'),subtitle:Text('₹${r['totalAmount']??'—'} · ${r['paymentStatus']??'Unknown'}\n${r['printStatus']??'Waiting'}'),trailing:r['paymentStatus']=='AWAITING_PAYMENT'&&r['upiUri'] is String?FilledButton(onPressed:()=>pay(r['upiUri'] as String),child:const Text('Pay UPI')):null))).toList()),
     };
-    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Reader'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders')]));
+    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Pro Tools',onPressed:busy?null:openProTools,icon:const Icon(Icons.edit_document)),IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Print'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
   }
 }
+

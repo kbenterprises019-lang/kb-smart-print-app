@@ -37,18 +37,38 @@ class MainActivity : FlutterActivity() {
                 "takePending" -> { result.success(pending); pending = null }
                 "openWorkspace" -> {
                     try {
-                        val owner = call.arguments as String
+                        val args = call.arguments as? Map<*, *> ?: error("Account unavailable")
+                        val owner = args["owner"] as? String ?: error("Account unavailable")
+                        val login = args["login"] as? String ?: error("Account unavailable")
+                        require(login.length in 1..254)
                         require(owner.matches(Regex("[A-Za-z0-9_-]{1,128}")))
-                        startActivityForResult(Intent(this, LegacyWorkspaceActivity::class.java).putExtra("owner",owner),workspaceRequest)
+                        startActivityForResult(Intent(this, LegacyWorkspaceActivity::class.java).putExtra("owner",owner).putExtra("login",login),workspaceRequest)
                         result.success(null)
                     } catch(e:Exception) { result.error("WORKSPACE_UNAVAILABLE","Cannot open original tools.",null) }
+                }
+                "openProTools" -> {
+                    try {
+                        val args=call.arguments as? Map<*, *>
+                        val path=args?.get("path") as? String
+                        val target=Intent(this,LocalDocumentEditorActivity::class.java)
+                        if(path!=null){
+                            val file=File(path).canonicalFile
+                            require(file.parentFile==cacheDir.canonicalFile && file.name.startsWith("shared-"))
+                            val mime=args?.get("mime") as? String ?: error("Missing MIME")
+                            require(mime.startsWith("application/vnd.openxmlformats-officedocument."))
+                            target.action=Intent.ACTION_VIEW
+                            target.setDataAndType(Uri.fromFile(file),mime)
+                            target.putExtra("name",args?.get("name") as? String ?: error("Missing name"))
+                        }
+                        startActivity(target);result.success(null)
+                    }catch(e:Exception){result.error("EDITOR_UNAVAILABLE","Cannot open document editor.",null)}
                 }
                 "pickFile" -> {
                     try {
                         val picker=Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
                             type="*/*"
-                            putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/pdf","image/jpeg","image/png","image/webp"))
+                            putExtra(Intent.EXTRA_MIME_TYPES,arrayOf("application/pdf","image/jpeg","image/png","image/webp","application/vnd.openxmlformats-officedocument.wordprocessingml.document","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","application/vnd.openxmlformats-officedocument.presentationml.presentation"))
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
                         startActivityForResult(picker,pickRequest)
@@ -91,12 +111,20 @@ class MainActivity : FlutterActivity() {
         executor.execute {
             var target: File? = null
             try {
+                if(uri.scheme=="file"){
+                    val file=File(uri.path ?: error("Invalid document")).canonicalFile
+                    val external=android.os.Environment.getExternalStorageDirectory().canonicalFile
+                    require(file.path.startsWith(external.path+File.separator))
+                }
                 val mime = contentResolver.getType(uri) ?: intent?.type
                 val ext = when(mime) {
                     "application/pdf" -> ".pdf"
                     "image/jpeg" -> ".jpg"
                     "image/png" -> ".png"
                     "image/webp" -> ".webp"
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document" -> ".docx"
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" -> ".xlsx"
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation" -> ".pptx"
                     else -> throw IllegalArgumentException("Unsupported document")
                 }
                 val original = if(uri.scheme == "content") contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null,null,null)?.use { if(it.moveToFirst()) it.getString(0) else null } else uri.lastPathSegment
@@ -112,10 +140,11 @@ class MainActivity : FlutterActivity() {
                 } ?: throw IllegalArgumentException("Cannot open document")
                 runOnUiThread {
                     pending?.get("path")?.let { File(it).delete() }
-                    pending=mapOf("path" to file.absolutePath,"name" to name)
+                    pending=mapOf("path" to file.absolutePath,"name" to name,"mime" to mime.orEmpty())
                     channel?.invokeMethod("incoming",null)
                 }
             } catch(e:Exception) { target?.delete();runOnUiThread { channel?.invokeMethod("incomingError","Cannot open this document (maximum 10 MB).") } }
         }
     }
 }
+

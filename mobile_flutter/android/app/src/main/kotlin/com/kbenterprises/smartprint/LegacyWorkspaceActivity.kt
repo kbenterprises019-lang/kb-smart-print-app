@@ -112,7 +112,9 @@ class LegacyWorkspaceActivity : Activity() {
                 }
             }catch(e:Exception){respond(false,e.message?:"Workspace action failed")}
         }
-        web.loadUrl(origin+"/workspace/index.html?owner="+Uri.encode(owner))
+        val login=intent.getStringExtra("login").orEmpty()
+        if(login.isEmpty()||login.length>254){finish();return}
+        web.loadUrl(origin+"/workspace/index.html?owner="+Uri.encode(owner)+"&login="+Uri.encode(login))
     }
     private fun deliver(command:String,file:File?=null,name:String?=null){
         setResult(RESULT_OK,Intent().putExtra("owner",owner).putExtra("command",command).putExtra("path",file?.absolutePath).putExtra("name",name));finish()
@@ -136,3 +138,4 @@ class LegacyWorkspaceActivity : Activity() {
         super.onDestroy()
     }
 }
+

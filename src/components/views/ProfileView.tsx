@@ -37,6 +37,7 @@ interface ProfileViewProps {
   onOpenStaffPanel: () => void;
   onSignOut: () => void;
   embeddedWorkspace?: boolean;
+  accountLogin?: string;
 }
 
 export function ProfileView({
@@ -58,9 +59,10 @@ export function ProfileView({
   onOpenStaffPanel,
   onSignOut,
   embeddedWorkspace = false,
+  accountLogin,
 }: ProfileViewProps) {
   const t = I18N[lang];
-  const totalMB = documents.reduce((acc, d) => acc + d.sizeMB, 41.5);
+  const totalMB = documents.reduce((acc, d) => acc + d.sizeMB, embeddedWorkspace ? 0 : 41.5);
 
   return (
     <div className="flex flex-col gap-6 max-w-3xl">
@@ -69,14 +71,14 @@ export function ProfileView({
         <article className="w-full rounded-2xl bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-4">
           <div className="flex items-center gap-3.5">
             <div className="w-12 h-12 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary flex items-center justify-center shrink-0">
-              <span className="font-headline text-lg font-bold">KB</span>
+              <span className="font-headline text-lg font-bold">{embeddedWorkspace ? (accountLogin || "KB").slice(0,2).toUpperCase() : "KB"}</span>
             </div>
             <div className="flex flex-col min-w-0 flex-1">
               <h1 className="font-headline text-xl font-bold text-light-on-surface dark:text-dark-on-surface truncate">
-                Karthik Bhat
+                {embeddedWorkspace ? accountLogin || "Customer account" : "Karthik Bhat"}
               </h1>
               <p className="font-body text-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
-                +91 98450 21490 · Synced Account
+                {embeddedWorkspace ? "Signed in to KB Smart Print" : "+91 98450 21490 · Synced Account"}
               </p>
             </div>
           </div>
@@ -87,10 +89,10 @@ export function ProfileView({
               className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-secondary-container dark:bg-dark-secondary-container text-light-on-secondary-container dark:text-dark-on-secondary-container text-xs font-semibold"
             >
               <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Google Drive Connected</span>
+              <span>{embeddedWorkspace ? "Cloud Drive available in app" : "Google Drive Connected"}</span>
             </span>
             <span className="font-body text-xs font-medium text-light-on-surface-variant dark:text-dark-on-surface-variant tabular-nums">
-              {totalMB.toFixed(0)} MB / 1 GB
+              {embeddedWorkspace ? "Local workspace" : totalMB.toFixed(0) + " MB / 1 GB"}
             </span>
           </div>
         </article>
@@ -392,3 +394,4 @@ export function ProfileView({
     </div>
   );
 }
+

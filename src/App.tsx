@@ -108,13 +108,13 @@ export default function App() {
   );
   const [branchId, setBranchId] = useState<string>(saved.branchId || INITIAL_BRANCHES[0].id);
   const [queuedFiles, setQueuedFiles] = useState<QueuedFile[]>(
-    Array.isArray(saved.queuedFiles) ? saved.queuedFiles : INITIAL_QUEUED_FILES,
+    Array.isArray(saved.queuedFiles) ? saved.queuedFiles : (isEmbeddedWorkspace ? [] : INITIAL_QUEUED_FILES),
   );
   const [orders, setOrders] = useState<PrintOrder[]>(
     isEmbeddedWorkspace && Array.isArray(saved.orders) ? saved.orders : [],
   );
   const [documents, setDocuments] = useState<CloudDocument[]>(
-    Array.isArray(saved.documents) && saved.documents.length > 0 ? saved.documents : INITIAL_DOCUMENTS,
+    Array.isArray(saved.documents) ? saved.documents : (isEmbeddedWorkspace ? [] : INITIAL_DOCUMENTS),
   );
   const [photoCombineMode, setPhotoCombineMode] = useState<PhotoCombineMode>(
     saved.photoCombineMode || 'combine',
@@ -413,6 +413,10 @@ export default function App() {
   };
 
   const handleOpenTool = (toolId: ToolId, specificDoc?: CloudDocument) => {
+    if (isEmbeddedWorkspace && ['pdf-editor','word-editor','excel-editor','ppt-editor'].includes(toolId) && !specificDoc && !documents.some(d => d.docType === ({'pdf-editor':'pdf','word-editor':'word','excel-editor':'excel','ppt-editor':'ppt'} as Record<string,string>)[toolId])) {
+      notify('Open a document first. The advanced format editors require the native integration update.', 'warning');
+      return;
+    }
     if (toolId === 'pdf-editor') {
       const target = specificDoc || documents.find((d) => d.docType === 'pdf') || documents[0];
       if (specificDoc) {
@@ -774,7 +778,8 @@ export default function App() {
           }}
           onPreviewPdfPopup={() => {
             const target = documents.find((d) => d.docType === 'pdf') || documents[0];
-            triggerPdfOpen(target, { fromDevice: true, forcePopup: true });
+            if(target)triggerPdfOpen(target, { fromDevice: true, forcePopup: true });
+            else notify('Open a PDF first.', 'warning');
           }}
           onOpenBranchQr={() => setBranchQrOpen(true)}
           onOpenCloudDocs={() => setDriveOpen('bw')}
@@ -782,6 +787,7 @@ export default function App() {
           onOpenTool={(toolId) => handleOpenTool(toolId)}
           onOpenStaffPanel={() => { void openLivePortal('admin').catch(() => notify('Could not open the staff website.', 'error')); }}
           embeddedWorkspace={isEmbeddedWorkspace}
+          accountLogin={isEmbeddedWorkspace ? new URLSearchParams(location.search).get('login') || '' : undefined}
           onSignOut={() => isEmbeddedWorkspace ? void workspaceCommand('logout') : notify('Account synced locally. Signed out from session preview.', 'default')}
         />
       )}
@@ -1030,3 +1036,4 @@ export default function App() {
     </AppShell>
   );
 }
+
