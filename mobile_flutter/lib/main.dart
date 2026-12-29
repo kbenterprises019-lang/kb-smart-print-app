@@ -65,7 +65,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       final id='${data['user']['id']}';
       final username=data['user']['login'] as String;
       await auth.save(data['token'] as String);
-      if(!mounted)return;setState((){owner=id;accountLogin=username;generation++;password.clear();login.clear();showPassword=false;tab=4;});
+      if(!mounted)return;setState((){owner=id;accountLogin=username;generation++;password.clear();login.clear();showPassword=false;tab=0;});
       await refresh();await incoming();await poll();
     }catch(e){setState(()=>error='$e');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -219,7 +219,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       if(register)const Text('Choose a unique username. Use at least 6 characters for your password, including letters, numbers and symbols; a longer password is recommended.'),
     ])))));
     final Widget body=switch(tab){
-      0=>current==null?Center(child:FilledButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('Open PDF or image'))):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
+      0=>current==null?Center(child:FilledButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('Upload & Print'))):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
       1=>recents.isEmpty?const Center(child:Text('No newly printed documents.')):ListView(children:recents.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),subtitle:const Text('Printed • verified'),onTap:()=>setState((){current=store.document(r);tab=0;}),trailing:Wrap(children:[IconButton(tooltip:'Save to Cloud Drive',onPressed:busy?null:()=>save(store.document(r),row:r),icon:const Icon(Icons.cloud_upload_outlined)),IconButton(tooltip:'Delete',onPressed:()async{if(current?.path==r['path'])setState(()=>current=null);await store.deleteRecent(owner!,r);await refresh();},icon:const Icon(Icons.delete_outline))])))).toList()),
       2=>cloud.isEmpty?const Center(child:Text('No documents saved.')):ListView(children:cloud.map((r)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('${r['name']}',style:Theme.of(context).textTheme.titleMedium),
@@ -236,14 +236,13 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
         const Center(child:Text('Signed in to KB Smart Print')),
         const SizedBox(height:24),
         ListTile(leading:const Icon(Icons.folder_open),title:const Text('Print files'),onTap:()=>setState(()=>tab=0)),
-        ListTile(leading:const Icon(Icons.apps),title:const Text('Word, PDF, Excel and PowerPoint'),onTap:busy?null:openProTools),
         ListTile(leading:const Icon(Icons.cloud_outlined),title:const Text('Cloud Drive'),onTap:(){setState(()=>tab=2);refresh();}),
         ListTile(leading:const Icon(Icons.history),title:const Text('Recent Printed'),onTap:()=>setState(()=>tab=1)),
         ListTile(leading:const Icon(Icons.logout),title:const Text('Logout'),onTap:logout),
       ]),
       _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.values.map((r)=>Card(child:ListTile(title:Text('${r['id']}'),subtitle:Text('₹${r['totalAmount']??'—'} · ${r['paymentStatus']??'Unknown'}\n${r['printStatus']??'Waiting'}'),trailing:r['paymentStatus']=='AWAITING_PAYMENT'&&r['upiUri'] is String?FilledButton(onPressed:()=>pay(r['upiUri'] as String),child:const Text('Pay UPI')):null))).toList()),
     };
-    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Pro Tools',onPressed:busy?null:openProTools,icon:const Icon(Icons.edit_document)),IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Print'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
+    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Document tools',onPressed:busy?null:openProTools,icon:const Icon(Icons.edit_document)),if(tab!=0||current!=null)IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Print'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
   }
 }
 
