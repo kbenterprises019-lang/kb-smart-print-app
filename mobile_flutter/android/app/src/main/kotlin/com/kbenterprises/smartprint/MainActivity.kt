@@ -57,7 +57,8 @@ class MainActivity : FlutterActivity() {
                             val mime=args?.get("mime") as? String ?: error("Missing MIME")
                             require(mime.startsWith("application/vnd.openxmlformats-officedocument."))
                             target.action=Intent.ACTION_VIEW
-                            target.setDataAndType(Uri.fromFile(file),mime)
+                            target.type=mime
+                            target.putExtra("localPath",file.absolutePath)
                             target.putExtra("name",args?.get("name") as? String ?: error("Missing name"))
                         }
                         startActivity(target);result.success(null)

@@ -57,7 +57,12 @@ class LocalDocumentEditorActivity : Activity() {
                 chooser?.onReceiveValue(null); chooser = cb
                 try { startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
-                    val requested=params.acceptTypes.filter{it.isNotBlank()}.toTypedArray()
+                    val extraMimes=mapOf("txt" to "text/plain","csv" to "text/csv","png" to "image/png","jpg" to "image/jpeg","jpeg" to "image/jpeg","webp" to "image/webp")
+                    val requested=params.acceptTypes.flatMap{it.split(",")}.mapNotNull{raw->
+                        val type=raw.trim().lowercase()
+                        if(type.startsWith("."))mimes[type.drop(1)]?:extraMimes[type.drop(1)]
+                        else type.takeIf{it.contains("/")}
+                    }.distinct().toTypedArray()
                     val supported=(mimes.values+listOf("image/png","image/jpeg","image/webp","text/plain","text/csv")).toTypedArray()
                     putExtra(Intent.EXTRA_MIME_TYPES, if(requested.isEmpty()||requested.contains("*/*")) supported else requested)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -71,7 +76,7 @@ class LocalDocumentEditorActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun receive(intent: Intent) {
-        val uri = when (intent.action) {
+        val uri = intent.getStringExtra("localPath")?.let{Uri.fromFile(java.io.File(it))} ?: when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
             else -> null
