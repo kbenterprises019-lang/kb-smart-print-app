@@ -35,7 +35,7 @@ void main(){
     await tester.pumpWidget(MaterialApp(home:Scaffold(body:DashboardTools(busy:false,onTool:(_){}))));
     await tester.enterText(find.byType(TextField),'PDF to Word');
     await tester.pump();
-    expect(find.text('PDF to Word'),findsOneWidget);
+    expect(find.byKey(const ValueKey('tool-pdfword')),findsOneWidget);
     expect(find.text('PDF Inverter'),findsNothing);
   });
 }
