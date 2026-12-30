@@ -14,7 +14,9 @@ import 'screens/print_settings.dart';
 import 'services/update_coordinator.dart';
 import 'screens/update_banner.dart';
 import 'screens/order_status.dart';
-import 'screens/home_corner_open.dart';
+import 'screens/home_dashboard.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:http/http.dart' as http;
 
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const KBApp());}
 class KBApp extends StatefulWidget {
@@ -43,9 +45,14 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   int tab=0,generation=0;
   Document? current;
   Timer? timer;
-  HomeDockCorner homeCorner=HomeDockCorner.bottomRight;
-  static const _cornerStorage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
-  static const _cornerKey='kb_home_open_corner';
+  static const _preferences=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  bool kannada=false;
+  String? selectedBranchId;
+  Map? get selectedBranch {
+    if(branches.isEmpty)return null;
+    for(final b in branches){if(b is Map && '${b['id']}'==selectedBranchId)return b;}
+    return branches.first as Map;
+  }
   bool foreground=true,pollAgain=false;
   final Map<String,OrderPollWindow> pollWindows={};
   final Set<String> paymentLaunched={};
@@ -56,12 +63,12 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     super.initState();WidgetsBinding.instance.addObserver(this);
     channel.setMethodCallHandler((c)async{if(c.method=='incoming')await incoming();else if(c.method=='incomingError')notice(c.arguments??'Cannot open file');else if(c.method=='workspaceResult')await workspaceResult(Map<String,dynamic>.from(c.arguments as Map));});
     restore();
-    unawaited(restoreHomeCorner());
+    unawaited(restoreDashboardPreferences());
   }
   @override void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);channel.setMethodCallHandler(null);login.dispose();password.dispose();super.dispose();}
   @override void didChangeAppLifecycleState(AppLifecycleState state){
     foreground=state==AppLifecycleState.resumed;
-    if(foreground){incoming();poll();}
+    if(foreground){incoming();poll();if(owner!=null)unawaited(refresh());}
     else{timer?.cancel();}
   }
   void notice(Object e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
@@ -78,7 +85,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       final id='${data['user']['id']}';
       final username=data['user']['login'] as String;
       await auth.save(data['token'] as String);
-      if(!mounted)return;setState((){owner=id;accountLogin=username;generation++;password.clear();login.clear();showPassword=false;tab=4;});
+      if(!mounted)return;setState((){owner=id;accountLogin=username;generation++;password.clear();login.clear();showPassword=false;tab=0;});
       await refresh();await incoming();await poll();
     }catch(e){setState(()=>error='$e');}
     finally{if(mounted)setState(()=>busy=false);}
@@ -86,7 +93,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   Future<void> logout()async{
     final previous=auth.token;
     timer?.cancel();pollWindows.clear();paymentLaunched.clear();pollAgain=false;
-    setState((){owner=null;accountLogin=null;generation++;current=null;recents=[];cloud=[];statuses.clear();error=null;busy=false;register=false;showPassword=false;login.clear();password.clear();});
+    setState((){owner=null;accountLogin=null;generation++;current=null;recents=[];cloud=[];branches=[];statuses.clear();error=null;busy=false;register=false;showPassword=false;tab=0;login.clear();password.clear();});
     try{await auth.clear();}
     catch(e){notice('Local logout cleanup failed: $e');}
     if(previous!=null){try{await api.post('/logout',{},token:previous);}catch(_){}}
@@ -111,10 +118,6 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     final g=generation;final d=await Document.copy(path,name);
     if(mounted&&g==generation&&owner!=null)setState((){current=d;tab=0;});
   }
-  Future<void> openProTools()async{
-    if(owner==null)return;
-    try{await channel.invokeMethod<void>('openProTools');}catch(e){notice(e);}
-  }
   Future<void> openWorkspace()async{
     final id=owner;if(id==null)return;
     try{await channel.invokeMethod<void>('openWorkspace',{'owner':id,'login':accountLogin??''});}catch(e){notice(e);}
@@ -135,18 +138,61 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       }
     }catch(e){notice(e);}
   }
-  Future<void> restoreHomeCorner()async{
+  Future<void> restoreDashboardPreferences()async{
     try{
-      final stored=await _cornerStorage.read(key:_cornerKey);
-      if(!mounted||stored==null)return;
-      final matches=HomeDockCorner.values.where((c)=>c.name==stored);
-      if(matches.isNotEmpty)setState(()=>homeCorner=matches.first);
+      final lang=await _preferences.read(key:'kb_dashboard_language');
+      final branch=await _preferences.read(key:'kb_dashboard_branch');
+      if(mounted)setState((){kannada=lang=='kn';selectedBranchId=branch;});
     }catch(_){}
   }
-  Future<void> changeHomeCorner(HomeDockCorner value)async{
+  Future<void> toggleLanguage()async{
+    setState(()=>kannada=!kannada);
+    try{await _preferences.write(key:'kb_dashboard_language',value:kannada?'kn':'en');}catch(_){}
+  }
+  Future<void> selectBranch(String id)async{
+    setState(()=>selectedBranchId=id);
+    try{await _preferences.write(key:'kb_dashboard_branch',value:id);}catch(_){}
+  }
+  Future<void> branchQr()async{
+    if(branches.isEmpty)await refresh();
     if(!mounted)return;
-    setState(()=>homeCorner=value);
-    try{await _cornerStorage.write(key:_cornerKey,value:value.name);}catch(_){}
+    final b=selectedBranch;
+    if(b==null){notice('Branch details unavailable. Try refreshing.');return;}
+    final code=b['code']?.toString();
+    String? qrToken;
+    try{
+      final response=await http.get(Uri.parse('${Api.base}/api/public/branch-qr').replace(queryParameters:{'branch':'${b['id']}'})).timeout(const Duration(seconds:10));
+      final data=api.decode(response);
+      if(data['token'] is String && (data['token'] as String).isNotEmpty)qrToken=data['token'] as String;
+    }catch(_){}
+    if(!mounted)return;
+    final link=Uri.https('kb-smart-print.pages.dev','/',{'view':'print',if(code!=null&&code.isNotEmpty)'branch':code,if(qrToken!=null)'qr':qrToken}).toString();
+    await showModalBottomSheet<void>(context:context,showDragHandle:true,isScrollControlled:true,builder:(sheet)=>SafeArea(child:Padding(padding:const EdgeInsets.all(20),child:Column(mainAxisSize:MainAxisSize.min,children:[
+      Text('${qrToken==null?'Branch link':'Branch QR'} · ${b['name']}',style:Theme.of(sheet).textTheme.titleLarge),
+      if(qrToken==null)const Text('Counter QR unavailable; this links to the branch print page.'),
+      const SizedBox(height:12),QrImageView(data:link,size:180),
+      SelectableText(link,textAlign:TextAlign.center),
+      TextButton.icon(onPressed:(){Clipboard.setData(ClipboardData(text:link));notice('Branch link copied');},icon:const Icon(Icons.copy),label:const Text('Copy branch link')),
+      if(branches.length>1) DropdownButtonFormField<String>(initialValue:'${b['id']}',decoration:const InputDecoration(labelText:'Choose branch'),items:branches.map((item)=>DropdownMenuItem(value:'${item['id']}',child:Text('${item['name']}'))).toList(),onChanged:(id){if(id!=null){Navigator.pop(sheet);unawaited(selectBranch(id));}}),
+    ]))));
+  }
+  Future<void> launchTool(String tool)async{
+    if(busy||owner==null)return;
+    if(tool=='pdf'){
+      final choice=await showModalBottomSheet<String>(context:context,showDragHandle:true,builder:(sheet)=>SafeArea(child:Column(mainAxisSize:MainAxisSize.min,children:[
+        ListTile(leading:const Icon(Icons.picture_as_pdf),title:const Text('Read PDF'),onTap:()=>Navigator.pop(sheet,'read')),
+        ListTile(leading:const Icon(Icons.edit_document),title:const Text('Edit PDF · merge, split, rotate'),onTap:()=>Navigator.pop(sheet,'edit')),
+      ])));
+      if(choice=='read'){await pick(kind:'pdf');return;}
+      if(choice!='edit')return;
+      tool='editpdf';
+    }
+    try{await channel.invokeMethod<void>('openProTools',{'tool':tool});}catch(e){notice(e);}
+  }
+  void goTab(int value){
+    setState((){tab=value;if(value==0)current=null;});
+    if(value==2)unawaited(refresh());
+    if(value==3)unawaited(poll());
   }
   Future<void> pick({String kind='all'})async{
     if(busy||owner==null)return;
@@ -193,7 +239,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     final id=owner,g=generation;if(id==null||busy)return;
     if(branches.isEmpty)await refresh();
     if(!mounted||g!=generation)return;
-    final settings=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,builder:(_)=>PrintSettings(pages:pages,branches:branches));
+    final settings=await showModalBottomSheet<Map<String,dynamic>>(context:context,isScrollControlled:true,builder:(_)=>PrintSettings(pages:pages,branches:[if(selectedBranch!=null) selectedBranch!,...branches.where((b)=>b['id']!=selectedBranch?['id'])]));
     if(settings==null||g!=generation||busy)return;
     setState(()=>busy=true);
     final request=const Uuid().v4();
@@ -315,7 +361,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       if(register)const Text('Choose a unique username. Use at least 6 characters for your password, including letters, numbers and symbols; a longer password is recommended.'),
     ])))));
     final Widget body=switch(tab){
-      0=>current==null?HomeCornerOpenOverlay(child:const Center(child:Text('Open a document to start printing.')),corner:homeCorner,onCornerChanged:changeHomeCorner,onOpenPdf:()=>pick(kind:'pdf'),onOpenImage:()=>pick(kind:'image'),onOpenAny:()=>pick(),enabled:!busy):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
+      0=>current==null?HomeDashboard(branchName:'${selectedBranch?['name']??'KB Smart Print'}',branchStatus:'${selectedBranch?['agentStatus']??'unknown'}',kn:kannada,busy:busy,onRefresh:refresh,onUpload:()=>pick(),onScan:()=>launchTool('scanner'),onDrive:()=>goTab(2),onTool:launchTool,onRecent:()=>goTab(1),recentCount:recents.length):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
       1=>recents.isEmpty?const Center(child:Text('No newly printed documents.')):ListView(children:recents.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),subtitle:const Text('Printed • verified'),onTap:()=>setState((){current=store.document(r);tab=0;}),trailing:Wrap(children:[IconButton(tooltip:'Save to Cloud Drive',onPressed:busy?null:()=>save(store.document(r),row:r),icon:const Icon(Icons.cloud_upload_outlined)),IconButton(tooltip:'Delete',onPressed:()async{if(current?.path==r['path'])setState(()=>current=null);await store.deleteRecent(owner!,r);await refresh();},icon:const Icon(Icons.delete_outline))])))).toList()),
       2=>cloud.isEmpty?const Center(child:Text('No documents saved.')):ListView(children:cloud.map((r)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('${r['name']}',style:Theme.of(context).textTheme.titleMedium),
@@ -325,20 +371,38 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
           TextButton.icon(onPressed:busy?null:()=>removeCloud(r as Map),icon:const Icon(Icons.delete_outline),label:const Text('Remove from Cloud Drive')),
         ])
       ])))).toList()),
+      5=>DashboardTools(busy:busy,onTool:launchTool),
       4=>ListView(padding:const EdgeInsets.all(20),children:[
         const CircleAvatar(radius:34,child:Icon(Icons.person,size:36)),
         const SizedBox(height:12),
         Center(child:Text(accountLogin??'Customer account',style:Theme.of(context).textTheme.titleLarge)),
         const Center(child:Text('Signed in to KB Smart Print')),
         const SizedBox(height:24),
-        ListTile(leading:const Icon(Icons.folder_open),title:const Text('Print files'),onTap:()=>setState(()=>tab=0)),
-        ListTile(leading:const Icon(Icons.apps),title:const Text('Word, PDF, Excel and PowerPoint'),onTap:busy?null:openProTools),
-        ListTile(leading:const Icon(Icons.cloud_outlined),title:const Text('Cloud Drive'),onTap:(){setState(()=>tab=2);refresh();}),
-        ListTile(leading:const Icon(Icons.history),title:const Text('Recent Printed'),onTap:()=>setState(()=>tab=1)),
+        ListTile(leading:const Icon(Icons.folder_copy_outlined),title:const Text('Previously saved workspace files'),subtitle:const Text('Access existing local workspace documents'),onTap:busy?null:openWorkspace),
         ListTile(leading:const Icon(Icons.logout),title:const Text('Logout'),onTap:logout),
       ]),
       _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.entries.map((entry)=>orderCard(entry.key,entry.value)).toList()),
     };
-    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Pro Tools',onPressed:busy?null:openProTools,icon:const Icon(Icons.edit_document)),IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();if(i==3)poll();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Print'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
+    final onDashboard=tab==0&&current==null;
+    final navIndex=switch(tab){1=>1,3=>2,5=>3,4=>4,_=>0};
+    return Scaffold(
+      appBar:AppBar(
+        automaticallyImplyLeading:false,
+        leading:tab==2||(tab==0&&current!=null)?IconButton(tooltip:'Back to Home',onPressed:()=>goTab(0),icon:const Icon(Icons.arrow_back)):onDashboard?const Padding(padding:EdgeInsets.all(10),child:CircleAvatar(backgroundColor:Color(0xff063aa8),foregroundColor:Colors.white,child:Icon(Icons.print_outlined))):null,
+        title:onDashboard?Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('KB Smart Print',style:TextStyle(fontWeight:FontWeight.bold,fontSize:17)),
+          Text('${selectedBranch?['code']??''} ${selectedBranch?['name']??'Choose branch'}'.trim(),maxLines:1,overflow:TextOverflow.ellipsis,style:Theme.of(context).textTheme.bodySmall),
+        ]):Text(switch(tab){1=>'Recent Printed',2=>'Cloud Drive',3=>'Orders',4=>'Profile',5=>'Tools',_=>'PDF & Image Reader'}),
+        actions:onDashboard?[TextButton(onPressed:toggleLanguage,child:Text(kannada?'ಕನ್ನಡ / EN':'EN / ಕನ್ನಡ')),IconButton(tooltip:'Branch QR',onPressed:branchQr,icon:const Icon(Icons.qr_code_2))]:null,
+      ),
+      body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),
+      bottomNavigationBar:NavigationBar(selectedIndex:navIndex,onDestinationSelected:(i)=>goTab([0,1,3,5,4][i]),destinations:const [
+        NavigationDestination(icon:Icon(Icons.home_outlined),selectedIcon:Icon(Icons.home),label:'Home'),
+        NavigationDestination(icon:Icon(Icons.history),label:'Recent'),
+        NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),
+        NavigationDestination(icon:Icon(Icons.build_outlined),label:'Tools'),
+        NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile'),
+      ]),
+    );
   }
 }

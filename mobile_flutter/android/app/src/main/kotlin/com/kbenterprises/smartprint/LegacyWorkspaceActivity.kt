@@ -31,7 +31,7 @@ class LegacyWorkspaceActivity : Activity() {
         owner = intent.getStringExtra("owner") ?: ""
         if (!owner.matches(Regex("[A-Za-z0-9_-]{1,128}"))) { finish(); return }
         val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        layout.addView(Button(this).apply { text = "Back to KB Smart Print"; setOnClickListener { finish() } })
+        layout.addView(Button(this).apply { text = "Close saved workspace"; setOnClickListener { finish() } })
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             layout.addView(TextView(this).apply { text = "Original tools require a supported Android System WebView." })
             setContentView(layout); return
@@ -114,7 +114,7 @@ class LegacyWorkspaceActivity : Activity() {
         }
         val login=intent.getStringExtra("login").orEmpty()
         if(login.isEmpty()||login.length>254){finish();return}
-        web.loadUrl(origin+"/workspace/index.html?owner="+Uri.encode(owner)+"&login="+Uri.encode(login))
+        web.loadUrl(origin+"/workspace/index.html?owner="+Uri.encode(owner)+"&login="+Uri.encode(login)+(if(intent.getBooleanExtra("archiveOnly",false)) "&archive=1" else ""))
     }
     private fun deliver(command:String,file:File?=null,name:String?=null){
         setResult(RESULT_OK,Intent().putExtra("owner",owner).putExtra("command",command).putExtra("path",file?.absolutePath).putExtra("name",name));finish()
@@ -138,4 +138,5 @@ class LegacyWorkspaceActivity : Activity() {
         super.onDestroy()
     }
 }
+
 

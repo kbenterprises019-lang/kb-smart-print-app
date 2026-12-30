@@ -48,7 +48,7 @@ class MainActivity : FlutterActivity() {
                         val login = args["login"] as? String ?: error("Account unavailable")
                         require(login.length in 1..254)
                         require(owner.matches(Regex("[A-Za-z0-9_-]{1,128}")))
-                        startActivityForResult(Intent(this, LegacyWorkspaceActivity::class.java).putExtra("owner",owner).putExtra("login",login),workspaceRequest)
+                        startActivityForResult(Intent(this, LegacyWorkspaceActivity::class.java).putExtra("owner",owner).putExtra("login",login).putExtra("archiveOnly",true),workspaceRequest)
                         result.success(null)
                     } catch(e:Exception) { result.error("WORKSPACE_UNAVAILABLE","Cannot open original tools.",null) }
                 }
@@ -57,6 +57,12 @@ class MainActivity : FlutterActivity() {
                         val args=call.arguments as? Map<*, *>
                         val path=args?.get("path") as? String
                         val target=Intent(this,LocalDocumentEditorActivity::class.java)
+                        val tool=args?.get("tool") as? String
+                        if(tool!=null){
+                            require(path==null)
+                            require(tool in LocalDocumentEditorActivity.directTools)
+                            target.putExtra("tool",tool)
+                        }
                         if(path!=null){
                             val file=File(path).canonicalFile
                             require(file.parentFile==cacheDir.canonicalFile && file.name.startsWith("shared-"))

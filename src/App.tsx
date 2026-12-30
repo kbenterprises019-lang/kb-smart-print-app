@@ -55,6 +55,7 @@ import { OcrModal } from './components/tools/OcrModal';
 import { MediaUtilityModal, type UtilityToolId } from './components/tools/MediaUtilityModal';
 
 const STORAGE_KEY = workspaceStorageKey('kb_smart_print_release_v1');
+const archiveOnly = isEmbeddedWorkspace && new URLSearchParams(location.search).get('archive') === '1';
 
 interface PersistedState {
   lang: Language;
@@ -357,6 +358,7 @@ export default function App() {
   };
 
   const handleSendDocToPrint = (doc: CloudDocument, category: PrintCategory = 'bw') => {
+    if (archiveOnly) { void workspaceCommand('pick'); return; }
     const newItem: QueuedFile = {
       id: `qf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       name: doc.name,
@@ -648,6 +650,29 @@ export default function App() {
         />
         <ToastHost toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
       </>
+    );
+  }
+
+  if (archiveOnly) {
+    return (
+      <main className="max-w-2xl mx-auto p-5 space-y-4 min-h-screen bg-light-surface text-light-on-surface">
+        <h1 className="text-xl font-bold">Previously saved workspace files</h1>
+        <p className="text-sm">These are local files and drafts from the previous workspace. Your account Cloud Drive remains in the main app.</p>
+        {documents.length === 0 && queuedFiles.length === 0 && <p>No previously saved workspace files.</p>}
+        {documents.map(doc => (
+          <article key={doc.id} className="p-4 bg-white border rounded-xl flex items-center justify-between gap-2">
+            <span className="min-w-0 break-words">{doc.name}</span>
+            <button type="button" className="border rounded-lg px-3 py-2 shrink-0" onClick={() => {
+              if (doc.docType === 'image') { void workspaceCommand('pick'); return; }
+              const type=doc.docType === 'excel' ? 'excel' : doc.docType === 'ppt' ? 'ppt' : doc.docType === 'word' ? 'word' : 'pdf';
+              setActiveEditor({type,docId:doc.id});
+            }}>Open</button>
+          </article>
+        ))}
+        {queuedFiles.length > 0 && <h2 className="font-semibold">Previously queued drafts</h2>}
+        {queuedFiles.map(file => <article key={file.id} className="p-4 border rounded-xl"><p>{file.name}</p><button type="button" className="mt-2 border rounded-lg px-3 py-2" onClick={() => void workspaceCommand('pick')}>Choose original file to print</button></article>)}
+        <ToastHost toasts={toasts} onDismiss={(id) => setToasts((p) => p.filter((t) => t.id !== id))} />
+      </main>
     );
   }
 
@@ -1036,4 +1061,5 @@ export default function App() {
     </AppShell>
   );
 }
+
 

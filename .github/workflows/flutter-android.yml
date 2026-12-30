@@ -1,7 +1,7 @@
 name: Native Flutter Android
 on:
   push:
-    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release]
+    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review]
   workflow_dispatch:
     inputs:
       publish:
@@ -115,11 +115,17 @@ jobs:
           test "$ACTUAL" = "$EXPECTED"
           RELEASE_NOTES="Movable PDF and image opener, BMP import, and smart order status. Existing tools and data preserved." python release/release_metadata.py
       - uses: actions/upload-artifact@v4
+        if: github.ref_name != 'android-unified-home-review'
         with:
           name: native-android-build
           path: |
             mobile_flutter/KB-Smart-Print.apk
             mobile_flutter/android-update-metadata.json
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'android-unified-home-review'
+        with:
+          name: unified-home-validation
+          path: mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
       - name: Publish signed APK
         if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release'))) && env.SIGNED == 'true' }}
         env:

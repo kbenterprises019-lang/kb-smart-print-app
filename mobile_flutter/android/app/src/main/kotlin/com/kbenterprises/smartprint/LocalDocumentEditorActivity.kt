@@ -22,6 +22,10 @@ import java.util.concurrent.Executors
 
 /** Private review integration: app-local editor, no account or network access. */
 class LocalDocumentEditorActivity : Activity() {
+    companion object {
+        val directTools = setOf("word","excel","ppt","invert","compresspdf","editpdf","compressimg","crop","enhance","imgpdf","pdfimg","wordpdf","pdfword","scanner","ocr","voice","aitech","aisupport")
+    }
+
     private lateinit var web: WebView
     private val io = Executors.newSingleThreadExecutor()
     private val mimes = mapOf("pdf" to "application/pdf",
@@ -95,6 +99,17 @@ class LocalDocumentEditorActivity : Activity() {
 
     @Suppress("DEPRECATION")
     private fun receive(intent: Intent) {
+        val direct=intent.getStringExtra("tool")
+        if(direct!=null){
+            if(direct !in directTools){message("Unsupported document tool.");finish();return}
+            val quoted=JSONObject.quote(direct)
+            // Select the existing bundled editor, not a second implementation.
+            // The editor's catalog click invokes the current scanner/editor code.
+            web.evaluateJavascript("""(function(){const id=$quoted;const button=document.querySelector('[data-tool="'+id+'"]');if(!button)return false;button.click();document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('[data-ds="all"]')){e.preventDefault();e.stopImmediatePropagation();KBLocalNative.close();}},true);return true;})()"""){value->
+                if(value!="true"&&!isFinishing){message("Document tool unavailable.");finish()}
+            }
+            return
+        }
         val uri = intent.getStringExtra("localPath")?.let{Uri.fromFile(java.io.File(it))} ?: when (intent.action) {
             Intent.ACTION_VIEW -> intent.data
             Intent.ACTION_SEND -> intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
@@ -180,3 +195,4 @@ class LocalDocumentEditorActivity : Activity() {
     private fun message(s:String)=runOnUiThread{if(!isFinishing)Toast.makeText(this,s,Toast.LENGTH_SHORT).show()}
     override fun onDestroy(){generation++;ownedInput?.delete();scanFiles.forEach{it.delete()};chooser?.onReceiveValue(null);web.removeJavascriptInterface("KBLocalNative");web.destroy();io.shutdown();super.onDestroy()}
 }
+
