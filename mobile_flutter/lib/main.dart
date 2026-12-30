@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
 import 'models/document.dart';
 import 'services/auth_storage.dart';
@@ -13,6 +14,7 @@ import 'screens/print_settings.dart';
 import 'services/update_coordinator.dart';
 import 'screens/update_banner.dart';
 import 'screens/order_status.dart';
+import 'screens/home_corner_open.dart';
 
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const KBApp());}
 class KBApp extends StatefulWidget {
@@ -41,6 +43,9 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   int tab=0,generation=0;
   Document? current;
   Timer? timer;
+  HomeDockCorner homeCorner=HomeDockCorner.bottomRight;
+  static const _cornerStorage=FlutterSecureStorage(aOptions:AndroidOptions(encryptedSharedPreferences:true));
+  static const _cornerKey='kb_home_open_corner';
   bool foreground=true,pollAgain=false;
   final Map<String,OrderPollWindow> pollWindows={};
   final Set<String> paymentLaunched={};
@@ -51,6 +56,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
     super.initState();WidgetsBinding.instance.addObserver(this);
     channel.setMethodCallHandler((c)async{if(c.method=='incoming')await incoming();else if(c.method=='incomingError')notice(c.arguments??'Cannot open file');else if(c.method=='workspaceResult')await workspaceResult(Map<String,dynamic>.from(c.arguments as Map));});
     restore();
+    unawaited(restoreHomeCorner());
   }
   @override void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);channel.setMethodCallHandler(null);login.dispose();password.dispose();super.dispose();}
   @override void didChangeAppLifecycleState(AppLifecycleState state){
@@ -129,8 +135,22 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       }
     }catch(e){notice(e);}
   }
-  Future<void> pick()async{
-    try{await channel.invokeMethod<void>('pickFile');}
+  Future<void> restoreHomeCorner()async{
+    try{
+      final stored=await _cornerStorage.read(key:_cornerKey);
+      if(!mounted||stored==null)return;
+      final matches=HomeDockCorner.values.where((c)=>c.name==stored);
+      if(matches.isNotEmpty)setState(()=>homeCorner=matches.first);
+    }catch(_){}
+  }
+  Future<void> changeHomeCorner(HomeDockCorner value)async{
+    if(!mounted)return;
+    setState(()=>homeCorner=value);
+    try{await _cornerStorage.write(key:_cornerKey,value:value.name);}catch(_){}
+  }
+  Future<void> pick({String kind='all'})async{
+    if(busy||owner==null)return;
+    try{await channel.invokeMethod<void>('pickFile',{'kind':kind});}
     catch(e){notice(e);}
   }
   Future<void> save(Document d,{Map? row})async{
@@ -295,7 +315,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       if(register)const Text('Choose a unique username. Use at least 6 characters for your password, including letters, numbers and symbols; a longer password is recommended.'),
     ])))));
     final Widget body=switch(tab){
-      0=>current==null?Center(child:FilledButton.icon(onPressed:pick,icon:const Icon(Icons.folder_open),label:const Text('Open PDF or image'))):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
+      0=>current==null?HomeCornerOpenOverlay(child:const Center(child:Text('Open a document to start printing.')),corner:homeCorner,onCornerChanged:changeHomeCorner,onOpenPdf:()=>pick(kind:'pdf'),onOpenImage:()=>pick(kind:'image'),onOpenAny:()=>pick(),enabled:!busy):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
       1=>recents.isEmpty?const Center(child:Text('No newly printed documents.')):ListView(children:recents.map((r)=>Card(child:ListTile(title:Text('${r['name']}'),subtitle:const Text('Printed • verified'),onTap:()=>setState((){current=store.document(r);tab=0;}),trailing:Wrap(children:[IconButton(tooltip:'Save to Cloud Drive',onPressed:busy?null:()=>save(store.document(r),row:r),icon:const Icon(Icons.cloud_upload_outlined)),IconButton(tooltip:'Delete',onPressed:()async{if(current?.path==r['path'])setState(()=>current=null);await store.deleteRecent(owner!,r);await refresh();},icon:const Icon(Icons.delete_outline))])))).toList()),
       2=>cloud.isEmpty?const Center(child:Text('No documents saved.')):ListView(children:cloud.map((r)=>Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text('${r['name']}',style:Theme.of(context).textTheme.titleMedium),
