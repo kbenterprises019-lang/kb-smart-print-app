@@ -1,7 +1,7 @@
 name: Native Flutter Android
 on:
   push:
-    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review]
+    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review, android-1.0.7-signed-release]
   workflow_dispatch:
     inputs:
       publish:
@@ -70,7 +70,7 @@ jobs:
           printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/kb-release.jks" "$STORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
           echo "SIGNED=true" >> "$GITHUB_ENV"
       - name: Reject incomplete production release configuration
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release')) }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release')) }}
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
@@ -79,13 +79,13 @@ jobs:
           test -n "$SHOREBIRD_TOKEN"
           test -n "$SHOREBIRD_APP_ID"
       - name: Build validation APK (not eligible for release)
-        if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release'))) }}
+        if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release'))) }}
         working-directory: mobile_flutter
         run: flutter build apk --release
       - uses: shorebirdtech/setup-shorebird@v1
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release')) }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release')) }}
       - name: Build actual Shorebird release
-        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release')) }}
+        if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release')) }}
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
           SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
@@ -98,7 +98,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release'))) && env.SIGNED == 'true' }}
+        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release'))) && env.SIGNED == 'true' }}
         working-directory: mobile_flutter
         run: |
           set -euo pipefail
@@ -113,7 +113,7 @@ jobs:
           echo "Permanent release certificate SHA-256: $EXPECTED"
           grep -Fx "Number of signers: 1" "$RUNNER_TEMP/kb-apk-certs.txt"
           test "$ACTUAL" = "$EXPECTED"
-          RELEASE_NOTES="Movable PDF and image opener, BMP import, and smart order status. Existing tools and data preserved." python release/release_metadata.py
+          RELEASE_NOTES="Unified home dashboard, direct document tools, branch QR and existing account and print data preserved." python release/release_metadata.py
       - uses: actions/upload-artifact@v4
         if: github.ref_name != 'android-unified-home-review'
         with:
@@ -127,7 +127,7 @@ jobs:
           name: unified-home-validation
           path: mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
       - name: Publish signed APK
-        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release'))) && env.SIGNED == 'true' }}
+        if: ${{ ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release'))) && env.SIGNED == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "android-native-${GITHUB_SHA:0:12}" mobile_flutter/KB-Smart-Print.apk mobile_flutter/android-update-metadata.json --target "$GITHUB_SHA" --title "KB Smart Print Android" --notes "Signed standalone Flutter Android release. Includes movable PDF and image opener, BMP import, smart order status, DOC SCAN & EDIT and offline OCR. Physical phone validation remains separate."
+        run: gh release create "android-native-${GITHUB_SHA:0:12}" mobile_flutter/KB-Smart-Print.apk mobile_flutter/android-update-metadata.json --target "$GITHUB_SHA" --title "KB Smart Print Android" --notes "Signed standalone Flutter Android release. Includes unified home dashboard, direct document tools, branch QR, DOC SCAN & EDIT, offline OCR and smart order status. Physical phone validation remains separate."
