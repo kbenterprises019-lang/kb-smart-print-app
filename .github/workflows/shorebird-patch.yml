@@ -80,6 +80,8 @@ jobs:
           cd mobile_flutter
           python release/configure_gradle.py
           python release/configure_shorebird.py
+          # Match the original signed APK's native dependencies; don't bypass Shorebird's diff check.
+          printf '%s\n' 'dependency_overrides:' '  pdfium_dart: 0.4.5' '  pdfium_flutter: 0.4.4' '  url_launcher_android: 6.3.35' > pubspec_overrides.yaml
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
