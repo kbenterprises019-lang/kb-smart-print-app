@@ -12,6 +12,7 @@ import 'screens/reader.dart';
 import 'screens/print_settings.dart';
 import 'services/update_coordinator.dart';
 import 'screens/update_banner.dart';
+import 'screens/order_status.dart';
 
 void main(){WidgetsFlutterBinding.ensureInitialized();runApp(const KBApp());}
 class KBApp extends StatefulWidget {
@@ -40,17 +41,23 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   int tab=0,generation=0;
   Document? current;
   Timer? timer;
+  bool foreground=true,pollAgain=false;
+  final Map<String,OrderPollWindow> pollWindows={};
+  final Set<String> paymentLaunched={};
   List<Map<String,Object?>> recents=[];
   List<dynamic> cloud=[],branches=[];
   final Map<String,Map<String,dynamic>> statuses={};
   @override void initState(){
     super.initState();WidgetsBinding.instance.addObserver(this);
     channel.setMethodCallHandler((c)async{if(c.method=='incoming')await incoming();else if(c.method=='incomingError')notice(c.arguments??'Cannot open file');else if(c.method=='workspaceResult')await workspaceResult(Map<String,dynamic>.from(c.arguments as Map));});
-    timer=Timer.periodic(const Duration(seconds:5),(_)=>poll());
     restore();
   }
   @override void dispose(){timer?.cancel();WidgetsBinding.instance.removeObserver(this);channel.setMethodCallHandler(null);login.dispose();password.dispose();super.dispose();}
-  @override void didChangeAppLifecycleState(AppLifecycleState state){if(state==AppLifecycleState.resumed){incoming();poll();}}
+  @override void didChangeAppLifecycleState(AppLifecycleState state){
+    foreground=state==AppLifecycleState.resumed;
+    if(foreground){incoming();poll();}
+    else{timer?.cancel();}
+  }
   void notice(Object e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('$e')));}
   Future<void> restore()async{
     try{if(await auth.restore()!=null){final s=await api.get('/session');owner='${s['user']['id']}';accountLogin=s['user']['login'] as String;await refresh();}}
@@ -72,6 +79,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   }
   Future<void> logout()async{
     final previous=auth.token;
+    timer?.cancel();pollWindows.clear();paymentLaunched.clear();pollAgain=false;
     setState((){owner=null;accountLogin=null;generation++;current=null;recents=[];cloud=[];statuses.clear();error=null;busy=false;register=false;showPassword=false;login.clear();password.clear();});
     try{await auth.clear();}
     catch(e){notice('Local logout cleanup failed: $e');}
@@ -176,36 +184,104 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       await store.attachOrder(id,request,'${order['id']}');
       if(!mounted||g!=generation)return;
       statuses[request]={...order,'upiUri':data['upiUri']};setState(()=>tab=3);
-    }catch(e){notice('$e — Check Orders before repeating.');}
+    }catch(e){if(mounted&&g==generation){notice('$e — Check Orders before repeating.');setState(()=>tab=3);}}
     finally{if(mounted&&g==generation)setState(()=>busy=false);await poll();}
   }
-  Future<void> poll()async{
-    final id=owner,g=generation;if(id==null||polling)return;
-    polling=true;
-    try{for(final row in await store.pending(id)){
-      if(g!=generation)return;
-      final request=row['request_id'] as String;
-      try{
-        var orderId=row['order_id'] as String?;
-        final data=await api.get(orderId==null?'/submissions/$request':'/orders/$orderId');
-        final orders=data['orders'] as List?;
-        if(orders==null||orders.isEmpty)continue;
-        final order=Map<String,dynamic>.from(orders.first as Map);
-        orderId='${order['id']}';await store.attachOrder(id,request,orderId);
-        if(g!=generation)return;
-        statuses[request]={...order,'upiUri':data['upiUri']};
-        if(order['paymentStatus']=='VERIFIED'&&order['printStatus']=='COMPLETED'){
-          await store.complete(id,row,orderId);statuses.remove(request);
-        }
-      }catch(e){if(g==generation)statuses.putIfAbsent(request,()=>{'id':row['order_id']??request,'printStatus':'STATUS UNAVAILABLE — do not repeat payment'});}
-    }
-    final rows=await store.recent(id);
-    if(mounted&&g==generation)setState(()=>recents=rows);
-    }finally{polling=false;}
+  void schedulePoll(){
+    timer?.cancel();
+    if(!mounted||!foreground||owner==null)return;
+    final dates=pollWindows.values.map((w)=>w.dueAt).whereType<DateTime>().toList()..sort();
+    if(dates.isEmpty)return;
+    final wait=dates.first.difference(DateTime.now());
+    timer=Timer(wait.isNegative?Duration.zero:wait,()=>poll(force:false));
   }
-  Future<void> pay(String uri)async{
+  Future<void> recoverOrder(String request)async{
+    if(owner==null||!mounted)return;
+    // Recovery only checks the authenticated existing order. Never upload,
+    // create a second order, charge, or automatically repeat a payment.
+    pollWindows[request]=OrderPollWindow(DateTime.now());
+    await poll();
+  }
+  Future<void> poll({bool force=true})async{
+    if(!mounted||!foreground||owner==null)return;
+    if(polling){if(force)pollAgain=true;return;}
+    final id=owner!,g=generation;
+    timer?.cancel();polling=true;
+    var retryDatabase=false;
+    try{
+      final pending=await store.pending(id);
+      if(!mounted||g!=generation)return;
+      final pendingIds=pending.map((r)=>r['request_id'] as String).toSet();
+      pollWindows.removeWhere((key,_)=>!pendingIds.contains(key));
+      for(final row in pending){
+        if(!mounted||g!=generation||!foreground)return;
+        final request=row['request_id'] as String;
+        final previous=statuses[request];
+        if(previous!=null&&isTerminalOrder(previous))continue;
+        final now=DateTime.now();
+        final window=pollWindows.putIfAbsent(request,()=>OrderPollWindow(now));
+        if(!force&&(window.dueAt==null||window.dueAt!.isAfter(now)))continue;
+        try{
+          var orderId=row['order_id'] as String?;
+          final data=await api.get(orderId==null?'/submissions/$request':'/orders/$orderId');
+          if(!mounted||g!=generation)return;
+          final orders=data['orders'] as List?;
+          if(orders==null||orders.isEmpty)throw const FormatException('Order status unavailable');
+          final order=Map<String,dynamic>.from(orders.first as Map);
+          final receivedId=order['id'];
+          if(receivedId is! String||receivedId.isEmpty||(orderId!=null&&orderId!=receivedId))throw const FormatException('Order identity mismatch');
+          orderId=receivedId;await store.attachOrder(id,request,orderId);
+          if(!mounted||g!=generation)return;
+          final status=<String,dynamic>{...order,'upiUri':data['upiUri'],'_paymentLaunched':paymentLaunched.contains(request)};
+          if(order['paymentStatus']=='VERIFIED'&&order['printStatus']=='COMPLETED'){
+            await store.complete(id,row,orderId);
+            if(!mounted||g!=generation)return;
+            pollWindows.remove(request);paymentLaunched.remove(request);
+          }else if(isTerminalOrder(status)){
+            pollWindows.remove(request);paymentLaunched.remove(request);
+          }else if(!window.schedule(DateTime.now())){
+            status['_recovery']=true;
+          }
+          statuses[request]=status;
+        }catch(e){
+          if(!mounted||g!=generation)return;
+          statuses[request]={...?previous,'id':previous?['id']??row['order_id']??request,'_recovery':true,'upiUri':null};
+          window.schedule(DateTime.now());
+        }
+      }
+      final rows=await store.recent(id);
+      if(mounted&&g==generation)setState(()=>recents=rows);
+    }catch(_){retryDatabase=true;if(mounted&&g==generation)notice('Could not check local orders. Retrying safely.');}
+    finally{
+      polling=false;
+      if(mounted&&foreground&&owner!=null){
+        if(pollAgain){pollAgain=false;unawaited(poll());}
+        else if(retryDatabase){timer=Timer(const Duration(seconds:15),()=>poll());}
+        else{schedulePoll();}
+      }
+    }
+  }
+  Future<void> pay(String request,String uri)async{
+    final order=statuses[request];
+    if(order==null||!canPayOrder(order)||paymentLaunched.contains(request))return;
+    final g=generation;
+    setState((){paymentLaunched.add(request);order['_paymentLaunched']=true;});
     try{await channel.invokeMethod('launchUPI',uri);}
-    catch(e){notice('No compatible UPI app available: $e');}
+    catch(e){if(mounted&&g==generation){setState((){paymentLaunched.remove(request);if(statuses[request]!=null)statuses[request]!['_paymentLaunched']=false;});notice('No compatible UPI app available: $e');}}
+  }
+  Widget orderCard(String request,Map<String,dynamic> order){
+    final state=mapOrderStatus(order);
+    return Card(child:ListTile(
+      title:Text('${order['id']}'),
+      subtitle:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text('₹${order['totalAmount']??'—'} · ${order['paymentStatus']??'Unknown'}'),
+        const SizedBox(height:6),
+        SmartBulbIndicator(state:state,label:orderStatusLabel(order),onRecoverTap:state==PrintBulbState.recoveryNeeded?()=>recoverOrder(request):null),
+        if(state==PrintBulbState.recoveryNeeded||state==PrintBulbState.verifyingPayment)
+          TextButton(onPressed:()=>recoverOrder(request),child:const Text('Check existing order — do not pay again')),
+      ]),
+      trailing:canPayOrder(order)?FilledButton(onPressed:()=>pay(request,order['upiUri'] as String),child:const Text('Pay UPI')):null,
+    ));
   }
   @override Widget build(BuildContext context){
     if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator()));
@@ -241,9 +317,8 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
         ListTile(leading:const Icon(Icons.history),title:const Text('Recent Printed'),onTap:()=>setState(()=>tab=1)),
         ListTile(leading:const Icon(Icons.logout),title:const Text('Logout'),onTap:logout),
       ]),
-      _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.values.map((r)=>Card(child:ListTile(title:Text('${r['id']}'),subtitle:Text('₹${r['totalAmount']??'—'} · ${r['paymentStatus']??'Unknown'}\n${r['printStatus']??'Waiting'}'),trailing:r['paymentStatus']=='AWAITING_PAYMENT'&&r['upiUri'] is String?FilledButton(onPressed:()=>pay(r['upiUri'] as String),child:const Text('Pay UPI')):null))).toList()),
+      _=>statuses.isEmpty?const Center(child:Text('No active orders.')):ListView(children:statuses.entries.map((entry)=>orderCard(entry.key,entry.value)).toList()),
     };
-    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Pro Tools',onPressed:busy?null:openProTools,icon:const Icon(Icons.edit_document)),IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Print'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
+    return Scaffold(appBar:AppBar(title:const Text('KB Smart Print'),actions:[IconButton(tooltip:'Pro Tools',onPressed:busy?null:openProTools,icon:const Icon(Icons.edit_document)),IconButton(tooltip:'Original tools',onPressed:busy?null:openWorkspace,icon:const Icon(Icons.apps)),IconButton(tooltip:'Open document',onPressed:busy?null:pick,icon:const Icon(Icons.folder_open)),TextButton.icon(onPressed:logout,icon:const Icon(Icons.logout),label:const Text('Logout'))]),body:Column(children:[if(busy)const LinearProgressIndicator(),Expanded(child:body)]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i){setState(()=>tab=i);if(i==2)refresh();if(i==3)poll();},destinations:const [NavigationDestination(icon:Icon(Icons.picture_as_pdf),label:'Print'),NavigationDestination(icon:Icon(Icons.history),label:'Recent Printed'),NavigationDestination(icon:Icon(Icons.cloud_outlined),label:'Cloud Drive'),NavigationDestination(icon:Icon(Icons.receipt_long),label:'Orders'),NavigationDestination(icon:Icon(Icons.person_outline),label:'Profile')]));
   }
 }
-
