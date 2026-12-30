@@ -1,5 +1,7 @@
 name: KB Smart Print Dart OTA patch
 on:
+  push:
+    branches: [android-updater-ota-104]
   workflow_dispatch:
     inputs:
       release_version:
@@ -29,8 +31,8 @@ jobs:
           fetch-depth: 0
       - name: Reject native or dependency changes in Dart-only patch
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
-          RELEASE_VERSION: ${{ inputs.release_version }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && 'android-native-f4661966bad7' || inputs.release_tag }}
+          RELEASE_VERSION: ${{ github.event_name == 'push' && '1.0.4+5' || inputs.release_version }}
         run: |
           [[ "$RELEASE_TAG" =~ ^android-native-[a-f0-9]{12}$ ]]
           git rev-parse --verify "refs/tags/$RELEASE_TAG^{commit}"
@@ -67,6 +69,8 @@ jobs:
           npx vite build --config vite.workspace.config.ts
           mkdir -p mobile_flutter/android/app/src/main/assets/workspace
           cp -a dist-workspace/. mobile_flutter/android/app/src/main/assets/workspace/
+          gzip -dk mobile_flutter/android/app/src/main/assets/kb_document_editor.html.gz
+          rm mobile_flutter/android/app/src/main/assets/kb_document_editor.html.gz
       - name: Prepare original native scaffold
         run: |
           test -n "$SHOREBIRD_TOKEN"
@@ -94,8 +98,8 @@ jobs:
       - name: Publish Dart-only patch
         working-directory: mobile_flutter
         env:
-          RELEASE_VERSION: ${{ inputs.release_version }}
-          TRACK: ${{ inputs.track }}
+          RELEASE_VERSION: ${{ github.event_name == 'push' && '1.0.4+5' || inputs.release_version }}
+          TRACK: ${{ github.event_name == 'push' && 'stable' || inputs.track }}
         run: |
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]
           [[ "$TRACK" == beta || "$TRACK" == stable ]]
