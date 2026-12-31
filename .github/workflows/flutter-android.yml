@@ -1,7 +1,7 @@
 name: Native Flutter Android
 on:
   push:
-    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review, android-1.0.7-signed-release]
+    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review, android-1.0.7-signed-release, android-security-review]
   workflow_dispatch:
     inputs:
       publish:
@@ -115,14 +115,14 @@ jobs:
           test "$ACTUAL" = "$EXPECTED"
           RELEASE_NOTES="Unified home dashboard, direct document tools, branch QR and existing account and print data preserved." python release/release_metadata.py
       - uses: actions/upload-artifact@v4
-        if: github.ref_name != 'android-unified-home-review'
+        if: github.ref_name != 'android-unified-home-review' && github.ref_name != 'android-security-review'
         with:
           name: native-android-build
           path: |
             mobile_flutter/KB-Smart-Print.apk
             mobile_flutter/android-update-metadata.json
       - uses: actions/upload-artifact@v4
-        if: github.ref_name == 'android-unified-home-review'
+        if: github.ref_name == 'android-unified-home-review' || github.ref_name == 'android-security-review'
         with:
           name: unified-home-validation
           path: mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
