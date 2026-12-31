@@ -79,7 +79,6 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
   }
   Future<void> signIn()async{
     if(busy)return;
-    if(register&&(password.text.length<12||password.text.length>128)){setState(()=>error='Use a password of 12–128 characters for your new account.');return;}
     setState((){busy=true;error=null;});
     try{
       final data=await api.post(register?'/register':'/login',{'login':login.text.trim(),'password':password.text});
@@ -359,7 +358,7 @@ class _CustomerHomeState extends State<CustomerHome> with WidgetsBindingObserver
       if(error!=null)Text(error!,style:const TextStyle(color:Colors.red)),const SizedBox(height:16),
       FilledButton(onPressed:busy?null:signIn,child:Text(register?'Create account':'Login')),
       TextButton(onPressed:()=>setState(()=>register=!register),child:Text(register?'Back to login':'Create a customer account')),
-      if(register)const Text('Choose a unique username and a password of 12–128 characters. Existing accounts can still sign in using their current password.'),
+      if(register)const Text('Choose a unique username. Use at least 6 characters for your password, including letters, numbers and symbols; a longer password is recommended.'),
     ])))));
     final Widget body=switch(tab){
       0=>current==null?HomeDashboard(branchName:'${selectedBranch?['name']??'KB Smart Print'}',branchStatus:'${selectedBranch?['agentStatus']??'unknown'}',kn:kannada,busy:busy,onRefresh:refresh,onUpload:()=>pick(),onScan:()=>launchTool('scanner'),onDrive:()=>goTab(2),onTool:launchTool,onRecent:()=>goTab(1),recentCount:recents.length):Reader(key:ValueKey(current!.path),doc:current!,printDocument:(pages)=>createPrint(current!,pages),save:()=>save(current!)),
