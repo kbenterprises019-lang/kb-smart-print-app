@@ -1,7 +1,7 @@
 name: Native Flutter Android
 on:
   push:
-    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review, android-1.0.7-signed-release, android-security-review]
+    branches: [mobile-flutter-production, android-profile-pro-tools-review, android-1.0.4-signed-release, android-1.0.6-signed-release, android-unified-home-review, android-1.0.7-signed-release, android-security-review, android-security-patch-1.0.7]
   workflow_dispatch:
     inputs:
       publish:
@@ -82,6 +82,22 @@ jobs:
         if: ${{ !((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release'))) }}
         working-directory: mobile_flutter
         run: flutter build apk --release
+      - name: Setup Shorebird for security patch
+        if: github.ref_name == 'android-security-patch-1.0.7'
+        uses: shorebirdtech/setup-shorebird@v1
+      - name: Publish verified Dart security patch for 1.0.7+8
+        if: github.ref_name == 'android-security-patch-1.0.7'
+        working-directory: mobile_flutter
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          SHOREBIRD_APP_ID: ${{ vars.SHOREBIRD_APP_ID }}
+        run: |
+          test "$SIGNED" = true
+          test -n "$SHOREBIRD_TOKEN"
+          test -n "$SHOREBIRD_APP_ID"
+          grep -Fx 'version: 1.0.7+8' pubspec.yaml
+          python release/configure_shorebird.py
+          shorebird patch android --release-version=1.0.7+8 --track=stable --no-confirm
       - uses: shorebirdtech/setup-shorebird@v1
         if: ${{ (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (github.ref_name == 'android-1.0.4-signed-release' || github.ref_name == 'android-1.0.6-signed-release' || github.ref_name == 'android-1.0.7-signed-release')) }}
       - name: Build actual Shorebird release
